@@ -42,6 +42,10 @@ export interface StreakChainProps extends Omit<React.HTMLAttributes<HTMLDivEleme
   onCompleteToday?: () => Promise<unknown> | void;
   showAction?: boolean;
   borderless?: boolean;
+  streakCount?: number;
+  progressLeft?: string;
+  progressRight?: string;
+  progressRatio?: number;
   /** When today ends, for "5h 12m left". */
   deadline?: Date | string | number;
   /** Streak freezes still available. */
@@ -104,6 +108,10 @@ export function StreakChain({
   locale = "en-US",
   showAction = true,
   borderless = false,
+  streakCount,
+  progressLeft,
+  progressRight,
+  progressRatio,
   className = "",
   ...props
 }: StreakChainProps) {
@@ -131,12 +139,12 @@ export function StreakChain({
   const geo = React.useRef({ pivotX: 0, pivotY: 0, sway: 0, frame: 0, onScreen: false });
   const timer = React.useRef(0);
 
-  // Done days back from today; a frozen day keeps the streak alive without adding to it.
-  let streak = done ? 1 : 0;
+  let computedStreak = done ? 1 : 0;
   for (let i = history.length - 1; i >= 0; i--) {
     if (history[i] === "missed") break;
-    if (history[i] === "done") streak++;
+    if (history[i] === "done") computedStreak++;
   }
+  const streak = streakCount !== undefined ? streakCount : computedStreak;
   const next = milestones.find((m) => m > streak) ?? null;
   const prevMilestone = [...milestones].reverse().find((m) => m <= streak) ?? 0;
 
@@ -342,7 +350,7 @@ export function StreakChain({
               <span className="text-[40px] font-medium leading-none tracking-[-0.045em] tabular-nums">
                 <NumberRoll value={streak} duration={900} />
               </span>
-              <span className="text-[14px] text-muted-foreground">{streak === 1 ? "day" : "days"}</span>
+              <span className="text-[14px] text-muted-foreground">hari</span>
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 pt-0.5 text-[12px] text-muted-foreground tabular-nums">
@@ -480,20 +488,22 @@ export function StreakChain({
           )}
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-3 text-[12px] tabular-nums">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] tabular-nums">
           <span className={urgent ? "font-medium text-amber-600 dark:text-amber-400" : "text-muted-foreground"}>
-            <TextMorph>{done ? "Saved for today" : leftText || "Today is still open"}</TextMorph>
+            <TextMorph>{progressLeft ?? (done ? "Target tercapai hari ini" : leftText || "Hari ini masih berjalan")}</TextMorph>
           </span>
-          {next && (
+          {progressRight ? (
+            <span className="font-medium text-foreground">{progressRight}</span>
+          ) : next ? (
             <span className="text-muted-foreground">
               <span className="font-medium text-foreground">
                 <NumberRoll value={toNext} duration={700} direction="down" />
               </span>{" "}
-              {toNext === 1 ? "day" : "days"} to {next}
+              hari lagi ke {next}
             </span>
-          )}
+          ) : null}
         </div>
-        {next && (
+        {(progressRatio !== undefined || next) && (
           <div aria-hidden="true" className="relative mt-1.5 h-2">
             <div className="absolute inset-0" style={{ background: mix("var(--foreground)", 14), maskImage: TICKS, WebkitMaskImage: TICKS }} />
             <div
@@ -502,7 +512,7 @@ export function StreakChain({
                 background: `linear-gradient(90deg, ${colorA}, ${colorB})`,
                 maskImage: TICKS,
                 WebkitMaskImage: TICKS,
-                transform: `scaleX(${Math.max(0.02, nextFill)})`,
+                transform: `scaleX(${Math.max(0.02, Math.min(1, progressRatio !== undefined ? progressRatio : nextFill))})`,
                 transition: reduced ? "none" : `transform 700ms ${EASE} 600ms`,
               }}
             />

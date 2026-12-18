@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Flame, MoreHorizontal, Save } from 'lucide-react';
+import { CalendarDays, Flame, HelpCircle, MoreHorizontal, Save } from 'lucide-react';
 import { StreakChain, type StreakDay } from '@/components/hairline/streak-chain';
 import { ActionButton } from '@/components/hairline/action-button';
 import { apiGet, apiPost, cn, fmtKwh } from '@/lib/api';
@@ -24,12 +24,24 @@ type YearData = {
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+function localTodayStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function ProgressPage() {
   const { selectedDeviceId } = useApp();
-  const [selMonth, setSelMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const todayKey = localTodayStr();
+  const currentMonth = todayKey.slice(0, 7);
+
+  const [selMonth, setSelMonth] = useState(currentMonth);
   const [data, setData] = useState<GoalsData | null>(null);
   const [yearData, setYearData] = useState<YearData | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [goalDraft, setGoalDraft] = useState('30');
 
   const load = () => {
@@ -37,7 +49,10 @@ export function ProgressPage() {
     apiGet<GoalsData>(`/api/goals?deviceId=${selectedDeviceId}&month=${selMonth}`).then(setData).catch(() => {});
   };
 
-  useEffect(() => { load(); }, [selectedDeviceId, selMonth]);
+  useEffect(() => {
+    load();
+  }, [selectedDeviceId, selMonth]);
+
   useEffect(() => {
     if (!selectedDeviceId) return;
     apiGet<YearData>(`/api/goals/year?deviceId=${selectedDeviceId}&year=${selMonth.slice(0, 4)}`)
@@ -45,21 +60,57 @@ export function ProgressPage() {
       .catch(() => setYearData(null));
   }, [selectedDeviceId, selMonth.slice(0, 4)]);
 
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const chainHistory: StreakDay[] = useMemo(() => {
-    const map = new Map((data?.days ?? []).map((d) => [d.day, d.state]));
-    const out: StreakDay[] = [];
-    for (let i = 6; i >= 1; i--) {
-      const dt = new Date();
-      dt.setDate(dt.getDate() - i);
-      const key = dt.toISOString().slice(0, 10);
-      const st = map.get(key);
-      out.push(st === 'green' ? 'done' : st === 'yellow' ? 'frozen' : 'missed');
-    }
-    return out;
-  }, [data?.days]);
+  const isCurrentMonth = selMonth === currentMonth;
 
-  const todayDone = (data?.days ?? []).find((d) => d.day === todayKey)?.state === 'green';
+  // Hitung statistik bulan terpilih (terpenuhi, gagal target, streak terpanjang di bulan ini)
+  const monthStats = useMemo(() => {
+    const days = (data?.days ?? []).filter((d) => d.day <= todayKey);
+    let hit = 0;
+    let miss = 0;
+    let maxRun = 0;
+    let run = 0;
+    for (const d of days) {
+      if (d.state === 'green') {
+        hit++;
+        run++;
+        if (run > maxRun) maxRun = run;
+      } else {
+        if (!(isCurrentMonth && d.day === todayKey)) {
+          miss++;
+        }
+        run = 0;
+      }
+    }
+    return { hit, miss, maxRun };
+  }, [data?.days, isCurrentMonth, todayKey]);
+
+  const chainInfo = useMemo(() => {
+    const days = data?.days ?? [];
+    if (isCurrentMonth) {
+      const map = new Map(days.map((d) => [d.day, d.state]));
+      const out: StreakDay[] = [];
+      for (let i = 6; i >= 1; i--) {
+        const dt = new Date();
+        dt.setDate(dt.getDate() - i);
+        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const st = map.get(key);
+        out.push(st === 'green' ? 'done' : st === 'yellow' ? 'frozen' : 'missed');
+      }
+      const todayDone = map.get(todayKey) === 'green';
+      return { history: out, todayDone, date: todayKey };
+    }
+    // Past month: tampilkan 7 hari terakhir yang tercatat pada bulan tersebut
+    const recorded = days.filter((d) => d.day <= todayKey);
+    const tail = recorded.slice(-7);
+    const last = tail[tail.length - 1];
+    const hist: StreakDay[] = tail.slice(0, -1).map((d) => (d.state === 'green' ? 'done' : d.state === 'yellow' ? 'frozen' : 'missed'));
+    while (hist.length < 6) hist.unshift('missed');
+    return {
+      history: hist,
+      todayDone: last?.state === 'green',
+      date: last?.day ?? `${selMonth}-01`,
+    };
+  }, [data?.days, isCurrentMonth, selMonth, todayKey]);
 
   const calDays = useMemo(() => {
     const [y, m] = selMonth.split('-').map(Number);
@@ -78,7 +129,7 @@ export function ProgressPage() {
   const saveGoal = async () => {
     const v = parseFloat(goalDraft.replace(',', '.'));
     if (!selectedDeviceId || !Number.isFinite(v) || v < 5 || v > 10000) {
-      toast.error('Target harus 5–10.000 kWh');
+      toast.error('Target harus 5\u201310.000 kWh');
       throw new Error('bad goal');
     }
     await apiPost('/api/goals', { deviceId: selectedDeviceId, monthlyKwh: v });
@@ -98,17 +149,67 @@ export function ProgressPage() {
     return <div className="h-64 rounded-xl bg-accent animate-pulse" />;
   }
 
+  const dailyTarget = Math.max(0.1, data.dailyTargetKwh);
+  const deficit = Math.max(0, dailyTarget - data.todayHematKwh);
+  const todayRatio = Math.min(1, data.todayHematKwh / dailyTarget);
+  const heroStreak = isCurrentMonth ? data.streak : monthStats.maxRun;
+
+  const progressLeft = isCurrentMonth
+    ? `Hari ini: ${fmtKwh(data.todayHematKwh)} / ${fmtKwh(dailyTarget)} kWh`
+    : `Bulan ${selMonth}: ${monthStats.hit} hari terpenuhi`;
+  const progressRight = isCurrentMonth
+    ? deficit > 0.05
+      ? `Kurang ${fmtKwh(deficit)} kWh lagi`
+      : 'Target hari ini menyala!'
+    : `${monthStats.miss} hari belum capai target`;
+  const progressBarRatio = isCurrentMonth
+    ? todayRatio
+    : monthStats.hit + monthStats.miss > 0
+      ? monthStats.hit / (monthStats.hit + monthStats.miss)
+      : 0;
+
   return (
     <div className="space-y-4 fade-up">
-      {/* Khusus Streak & Kalender Streak (tanpa Lencana / Badge popup!) */}
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <div className="pb-card p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Flame className="h-4 w-4 text-solar" /> Streak harian
+        {/* Card Streak mentok kiri atas tanpa judul 'Streak harian' dan tanpa 'Best 25' */}
+        <div className="pb-card relative p-5">
+          {/* Pojok kanan atas: ikon info cara kerja streak (hover/click) + menu ubah target */}
+          <div className="absolute right-4 top-4 z-20 flex items-center gap-1">
+            <div
+              className="relative"
+              onMouseEnter={() => setInfoOpen(true)}
+              onMouseLeave={() => setInfoOpen(false)}
+            >
+              <button
+                type="button"
+                aria-label="Cara kerja streak"
+                onClick={() => setInfoOpen((v) => !v)}
+                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
+              {infoOpen && (
+                <div className="absolute right-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-border bg-popover p-3 text-[11.5px] leading-relaxed text-popover-foreground shadow-xl">
+                  <div className="font-semibold text-foreground mb-1">Cara Kerja Streak Harian</div>
+                  <p className="text-muted-foreground">
+                    Streak otomatis menyala setiap hari jika penghematan kWh Anda mencapai{' '}
+                    <strong className="text-foreground">Target Harian</strong> (Target Bulanan {'\u00f7'} 30).
+                    Hari berjalan tetap terbuka s/d 23:59 WIB tanpa memutus streak kemarin.
+                  </p>
+                </div>
+              )}
             </div>
+
             <div className="relative">
-              <button type="button" onClick={() => { setGoalDraft(String(Math.round(data.goalKwh))); setMenuOpen((v) => !v); }} className="grid h-7 w-7 place-items-center rounded-full hover:bg-accent">
+              <button
+                type="button"
+                aria-label="Atur target bulanan"
+                onClick={() => {
+                  setGoalDraft(String(Math.round(data.goalKwh)));
+                  setMenuOpen((v) => !v);
+                }}
+                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
               {menuOpen && (
@@ -123,20 +224,35 @@ export function ProgressPage() {
               )}
             </div>
           </div>
+
           <StreakChain
-            title="Streak hemat target harian"
-            history={chainHistory}
-            today={todayDone}
-            best={Math.max(data.bestStreak, data.streak)}
-            date={todayKey}
+            title={isCurrentMonth ? 'Streak hemat target harian' : `Rekap streak bulan ${selMonth}`}
+            history={chainInfo.history}
+            today={chainInfo.todayDone}
+            streakCount={heroStreak}
+            date={chainInfo.date}
             locale="id-ID"
             showAction={false}
             borderless
+            progressLeft={progressLeft}
+            progressRight={progressRight}
+            progressRatio={progressBarRatio}
           />
+
           <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/60 pt-3 text-center">
-            <div><div className="stat-num text-sm font-bold">{data.streak} hari</div><div className="text-[10px] text-muted-foreground">Streak saat ini</div></div>
-            <div><div className="stat-num text-sm font-bold">{data.bestStreak} hari</div><div className="text-[10px] text-muted-foreground">Terbaik</div></div>
-            <div><div className="stat-num text-sm font-bold">{fmtKwh(data.dailyTargetKwh)} kWh</div><div className="text-[10px] text-muted-foreground">Target harian</div></div>
+            {isCurrentMonth ? (
+              <>
+                <div><div className="stat-num text-sm font-bold">{data.streak} hari</div><div className="text-[10px] text-muted-foreground">Streak saat ini</div></div>
+                <div><div className="stat-num text-sm font-bold">{monthStats.hit} hari</div><div className="text-[10px] text-muted-foreground">Terpenuhi bulan ini</div></div>
+                <div><div className="stat-num text-sm font-bold">{fmtKwh(data.dailyTargetKwh)} kWh</div><div className="text-[10px] text-muted-foreground">Target harian</div></div>
+              </>
+            ) : (
+              <>
+                <div><div className="stat-num text-sm font-bold">{monthStats.maxRun} hari</div><div className="text-[10px] text-muted-foreground">Streak terpanjang</div></div>
+                <div><div className="stat-num text-sm font-bold text-emerald-500">{monthStats.hit} hari</div><div className="text-[10px] text-muted-foreground">Memenuhi target</div></div>
+                <div><div className="stat-num text-sm font-bold text-amber-500">{monthStats.miss} hari</div><div className="text-[10px] text-muted-foreground">Tidak memenuhi</div></div>
+              </>
+            )}
           </div>
         </div>
 
@@ -148,27 +264,34 @@ export function ProgressPage() {
             </div>
           </div>
           <div className="grid grid-cols-4 gap-2">
-            {MONTH_SHORT.map((mName, idx) => {
-              const ym = `${selMonth.slice(0, 4)}-${String(idx + 1).padStart(2, '0')}`;
-              const mo = yearData?.months.find((x) => x.month === ym);
-              const chars = (mo?.days ?? '').split('');
+            {MONTH_SHORT.map((name, idx) => {
+              const mStr = `${selMonth.slice(0, 4)}-${String(idx + 1).padStart(2, '0')}`;
+              const mRow = yearData?.months.find((x) => x.month === mStr);
+              const active = selMonth === mStr;
               return (
                 <button
-                  key={ym}
+                  key={mStr}
                   type="button"
-                  onClick={() => setSelMonth(ym)}
-                  aria-label={`${mName} ${selMonth.slice(0, 4)}`}
+                  onClick={() => setSelMonth(mStr)}
+                  aria-label={`${name} ${selMonth.slice(0, 4)}`}
                   className={cn(
                     'rounded-xl border p-2 text-left transition',
-                    selMonth === ym ? 'border-foreground bg-accent/60' : 'border-border/50 hover:bg-accent/30',
+                    active ? 'border-foreground bg-accent' : 'border-border/70 hover:bg-accent/50',
                   )}
                 >
-                  <div className="text-[10px] font-semibold mb-1.5 text-center">{mName}</div>
-                  <div className="grid grid-cols-7 gap-0.5">
-                    {Array.from({ length: 31 }, (_, i) => {
-                      const c = chars[i];
-                      const cls = c === 'g' ? 'bg-emerald-500' : c === 'y' ? 'bg-amber-400' : c === 'm' ? 'bg-zinc-500/50' : 'bg-muted/50';
-                      return <span key={i} className={`h-1.5 w-1.5 rounded-full ${cls}`} />;
+                  <div className="text-[11px] font-semibold">{name}</div>
+                  <div className="mt-1 flex flex-wrap gap-[2px]">
+                    {Array.from({ length: 28 }, (_, di) => {
+                      const ch = mRow?.days[di] ?? ' ';
+                      return (
+                        <span
+                          key={di}
+                          className={cn(
+                            'h-1.5 w-1.5 rounded-full',
+                            ch === 'g' ? 'bg-emerald-500' : ch === 'y' ? 'bg-amber-400' : ch === 'r' ? 'bg-rose-400/50' : 'bg-muted-foreground/20',
+                          )}
+                        />
+                      );
                     })}
                   </div>
                 </button>
@@ -178,35 +301,38 @@ export function ProgressPage() {
         </div>
       </div>
 
-      {/* Kalender Streak Bulanan Detail */}
+      {/* Kalender streak bulanan */}
       <div className="pb-card p-5">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Flame className="h-4 w-4 text-solar" /> Kalender streak — {selMonth}
+            <Flame className="h-4 w-4 text-solar" /> Kalender streak {'\u2014'} {selMonth}
           </div>
-          <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-400">
+          <div className="stat-num text-xs text-amber-500 bg-amber-500/10 rounded-full px-2.5 py-0.5 font-semibold">
             {fmtKwh(data.monthTotalKwh)} / {fmtKwh(data.goalKwh)} kWh
-          </span>
+          </div>
         </div>
-
-        <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold text-muted-foreground mb-2">
+        <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted-foreground mb-1">
           {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <div key={d}>{d}</div>)}
         </div>
-        <div className="grid grid-cols-7 gap-2 text-center">
+        <div className="grid grid-cols-7 gap-1.5">
           {Array.from({ length: calDays.firstDow }, (_, i) => <div key={`e-${i}`} />)}
           {calDays.cells.map((c) => (
             <div
               key={c.key}
-              title={c.hemat != null ? `${c.key}: ${fmtKwh(c.hemat)} kWh` : c.key}
               className={cn(
-                'flex flex-col items-center justify-center rounded-xl py-2 text-xs stat-num border',
-                c.state === 'green' ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400 font-bold'
-                  : c.state === 'yellow' ? 'border-amber-500/50 bg-amber-500/15 text-amber-400 font-semibold'
-                  : 'border-border/40 bg-muted/20 text-muted-foreground',
+                'flex flex-col items-center justify-center rounded-xl border py-2 text-xs',
+                c.state === 'green'
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400 font-bold'
+                  : c.state === 'yellow'
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                    : c.state === 'red'
+                      ? 'border-rose-500/25 bg-rose-500/5 text-muted-foreground'
+                      : 'border-border/50 text-muted-foreground/70',
               )}
+              title={c.hemat != null ? `${c.key}: ${fmtKwh(c.hemat)} kWh` : c.key}
             >
               <span>{c.day}</span>
-              {c.hemat != null && <span className="text-[9px] opacity-80">{fmtKwh(c.hemat)}</span>}
+              {c.hemat != null && c.hemat > 0 && <span className="text-[9px] stat-num opacity-80">{fmtKwh(c.hemat)}</span>}
             </div>
           ))}
         </div>

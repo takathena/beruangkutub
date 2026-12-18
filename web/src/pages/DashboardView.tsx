@@ -34,7 +34,7 @@ function lastUpdatedLabel(ts: string | null | undefined): string {
 }
 
 export function DashboardView({ viewport }: { viewport: ViewportMode }) {
-  const { selectedDeviceId, refreshTick, setView } = useApp();
+  const { selectedDeviceId, refreshTick, setView, dark } = useApp();
   const [data, setData] = useState<DashboardData | null>(null);
   const [alerts, setAlerts] = useState<AlertMini[]>([]);
   const [goals, setGoals] = useState<GoalsMini | null>(null);
@@ -106,11 +106,13 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
   const echartOption: EChartsCoreOption = useMemo(() => {
     const days = (view?.daily30 ?? []).slice(-10);
     const labels = days.map((d) => d.day.slice(5));
+    const txtColor = dark ? '#e4e4e7' : '#27272a';
+    const axisColor = dark ? '#a1a1aa' : '#52525b';
     return {
-      grid: { left: 40, right: 16, top: 36, bottom: 26 },
-      legend: { data: ['PV langsung', 'Baterai', 'PLN', 'Beban'], top: 0 },
-      xAxis: { type: 'category', data: labels, axisLabel: { fontSize: 11 } },
-      yAxis: { type: 'value', name: 'kWh', nameTextStyle: { fontSize: 10 }, splitLine: { lineStyle: { opacity: 0.15 } } },
+      grid: { left: 40, right: 16, top: 38, bottom: 26 },
+      legend: { data: ['PV langsung', 'Baterai', 'PLN', 'Beban'], top: 0, textStyle: { color: txtColor, fontSize: 11.5 } },
+      xAxis: { type: 'category', data: labels, axisLabel: { fontSize: 11, color: axisColor } },
+      yAxis: { type: 'value', name: 'kWh', nameTextStyle: { fontSize: 10, color: axisColor }, axisLabel: { fontSize: 11, color: axisColor }, splitLine: { lineStyle: { color: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)' } } },
       series: [
         { name: 'PV langsung', type: 'bar', stack: 'src', itemStyle: { color: '#ffb110', borderRadius: [0, 0, 0, 0] }, data: days.map((d) => Math.max(0, +(d.pvKwh - d.battChargeKwh).toFixed(2))) },
         { name: 'Baterai', type: 'bar', stack: 'src', itemStyle: { color: '#9d8cff' }, data: days.map((d) => +d.battDischargeKwh.toFixed(2)) },
@@ -118,7 +120,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         { name: 'Beban', type: 'line', smooth: true, symbolSize: 5, itemStyle: { color: '#35c24f' }, lineStyle: { width: 2 }, data: days.map((d) => +d.loadKwh.toFixed(2)) },
       ],
     };
-  }, [view?.daily30]);
+  }, [view?.daily30, dark]);
 
   const saveGoal = async () => {
     const v = parseFloat(goalDraft.replace(',', '.'));
@@ -166,6 +168,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         icon={<Sun className="h-4 w-4" />}
         accentColor="var(--solar)"
         showSecondary={!showLive}
+        headerRight={<ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/75 shrink-0" />}
         onToggle={() => setShowLive((v) => !v)}
         primary={{ label: 'PV saat ini', value: fmtW(n?.pvW ?? 0), unit: 'W', sub: `${fmtKwh(today.pvKwh)} kWh hari ini` }}
         secondary={{ label: 'PV hari ini', value: fmtKwh(today.pvKwh), unit: 'kWh', sub: `${fmtW(n?.pvW ?? 0)} W saat ini` }}
@@ -174,6 +177,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         icon={<Home className="h-4 w-4" />}
         accentColor="var(--battery)"
         showSecondary={!showLive}
+        headerRight={<ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/75 shrink-0" />}
         onToggle={() => setShowLive((v) => !v)}
         primary={{ label: 'Beban', value: fmtW(n?.loadW ?? 0), unit: 'W', sub: `${fmtKwh(today.loadKwh)} kWh hari ini` }}
         secondary={{ label: 'Beban hari ini', value: fmtKwh(today.loadKwh), unit: 'kWh', sub: `${fmtW(n?.loadW ?? 0)} W saat ini` }}
@@ -182,6 +186,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         icon={n && n.battW < 0 ? <BatteryCharging className="h-4 w-4" /> : <BatteryMedium className="h-4 w-4" />}
         accentColor="var(--grid)"
         showSecondary={!showLive}
+        headerRight={<ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/75 shrink-0" />}
         onToggle={() => setShowLive((v) => !v)}
         primary={{
           label: 'Baterai',
@@ -199,6 +204,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         icon={<ArrowLeftRight className="h-4 w-4" />}
         accentColor="var(--energy)"
         showSecondary={!showLive}
+        headerRight={<ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/75 shrink-0" />}
         onToggle={() => setShowLive((v) => !v)}
         primary={{ label: 'PLN', value: fmtW(n?.gridW ?? 0), unit: 'W', sub: `${fmtKwh(today.gridImportKwh)} kWh impor` }}
         secondary={{ label: 'PLN hari ini', value: fmtKwh(today.gridImportKwh), unit: 'kWh', sub: `${fmtW(n?.gridW ?? 0)} W saat ini` }}
@@ -290,7 +296,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
   );
 
   const alertsCard = (
-    <div className="pb-card flex flex-col p-4">
+    <div className="pb-card flex flex-col p-4 md:p-5">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Bell className="h-4 w-4 text-muted-foreground" /> Peringatan terbaru
@@ -302,7 +308,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       ) : (
         <div className="divide-y divide-border/50">
           {alerts.slice(0, 4).map((a) => (
-            <div key={a.id} className="flex items-start gap-2.5 py-2.5">
+            <div key={a.id} className="flex items-start gap-3 pl-2 pr-1 py-2.5">
               <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === 'critical' ? 'bg-destructive' : a.severity === 'warning' ? 'bg-amber-400' : 'bg-energy'}`} />
               <div className="min-w-0 flex-1">
                 <div className="text-xs leading-snug">{a.message}</div>
