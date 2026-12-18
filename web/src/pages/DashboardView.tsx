@@ -316,10 +316,10 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       </div>
     </div>
   ) : (
-    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card overflow-hidden cursor-pointer flex flex-col">
-      <div className="flex h-44 items-center justify-center bg-muted/30 overflow-hidden">
+    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card overflow-hidden cursor-pointer flex flex-col flex-1 min-h-0">
+      <div className="relative flex flex-1 min-h-[160px] items-center justify-center bg-muted/30 overflow-hidden">
         {view.device.imageUrl ? (
-          <img src={view.device.imageUrl} alt={view.device.name} className="h-full w-full object-cover" />
+          <img src={view.device.imageUrl} alt={view.device.name} className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <div className="w-24"><InverterArt soc={n?.soc ?? 0} online={online} /></div>
         )}
@@ -477,11 +477,11 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         {weatherCard}
         {flowCard}
         {toggleStatCards}
-        {devicePreviewCard}
         {monthSummaryCard}
         {hematCard}
         {chartCard}
         {alertsCard}
+        {devicePreviewCard}
       </div>
     );
   }

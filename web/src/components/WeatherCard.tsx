@@ -7,7 +7,7 @@ const WX_SKY: Record<string, string> = {
   clear: 'linear-gradient(135deg, #0b5bd3 0%, #2f89ef 55%, #5fb3ff 100%)',
   partly: 'linear-gradient(135deg, #2758a6 0%, #4472b8 55%, #7399cf 100%)',
   cloudy: 'linear-gradient(135deg, #3e4756 0%, #525d6d 55%, #6b7788 100%)',
-  rain: 'linear-gradient(135deg, #1b2838 0%, #293e52 55%, #3b5369 100%)',
+  rain: 'linear-gradient(135deg, #0b63ce 0%, #2584eb 55%, #53a9ff 100%)',
 };
 
 const WX_COLORS: Record<string, string> = {
