@@ -340,7 +340,7 @@ export function StreakChain({
   const ink = mix("var(--foreground)", 26, "var(--border)");
 
   return (
-    <div ref={rootRef} className={borderless ? `w-full bg-transparent ${className}` : `w-full rounded-[22px] bg-background shadow-[0_0_0_1px_var(--border)] ${className}`} {...props}>
+    <div ref={rootRef} className={borderless ? `relative w-full overflow-hidden bg-transparent ${className}` : `relative w-full overflow-hidden rounded-[22px] bg-background shadow-[0_0_0_1px_var(--border)] ${className}`} {...props}>
       <div aria-hidden="true" data-natural-width className="grid h-0" style={{ gridTemplateColumns: "minmax(0, 400px)" }} />
       <div className={borderless ? "pt-1" : "p-4 sm:p-5"}>
         <div className="flex items-start justify-between gap-3">

@@ -103,9 +103,9 @@ function DesktopShell({ children }: { children: ReactNode }) {
   const title = NAV_ITEMS.find((i) => i.key === view)?.label ?? 'Dashboard';
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-dvh bg-background text-foreground overflow-x-clip">
       {!sidebarCollapsed && (
-        <aside className="sticky top-0 flex h-screen w-[258px] shrink-0 flex-col border-r border-border/70 bg-sidebar">
+        <aside className="sticky top-0 flex h-dvh w-[258px] shrink-0 flex-col border-r border-border/70 bg-sidebar">
           <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
             <BearLogo className="h-8 w-8 shrink-0" />
             <div className="min-w-0">
@@ -163,7 +163,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
         </aside>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 min-h-0 flex-1 flex-col">
         <ImpersonateBanner />
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border/60 bg-background/70 px-5 backdrop-blur-md">
           <button
@@ -207,8 +207,8 @@ function TabletShell({ children }: { children: ReactNode }) {
   const title = NAV_ITEMS.find((i) => i.key === view)?.label ?? 'Dashboard';
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="sticky top-0 flex h-screen w-[72px] shrink-0 flex-col items-center border-r border-border/70 bg-sidebar py-3">
+    <div className="flex min-h-dvh bg-background text-foreground overflow-x-clip">
+      <aside className="sticky top-0 flex h-dvh w-[72px] shrink-0 flex-col items-center border-r border-border/70 bg-sidebar py-3">
         <BearLogo className="h-8 w-8" />
         <nav className="mt-4 flex flex-1 flex-col items-center gap-1.5 w-full px-1.5">
           {items.map((it) => {
@@ -239,7 +239,7 @@ function TabletShell({ children }: { children: ReactNode }) {
         </button>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 min-h-0 flex-1 flex-col">
         <ImpersonateBanner />
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-md">
           <div>

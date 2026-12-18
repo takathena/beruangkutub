@@ -145,6 +145,10 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
+  html, body {
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+  }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;

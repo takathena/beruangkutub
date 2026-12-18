@@ -39,6 +39,7 @@ export function EChartBox({ option, height = 280, className = '' }: { option: EC
         textStyle: { color: fg, fontFamily: 'Inter, system-ui, sans-serif' },
         tooltip: {
           trigger: 'axis',
+          confine: true,
           backgroundColor: dark ? '#232321' : '#ffffff',
           borderColor: border,
           textStyle: { color: fg, fontSize: 12 },
@@ -50,5 +51,5 @@ export function EChartBox({ option, height = 280, className = '' }: { option: EC
     );
   }, [option, dark]);
 
-  return <div ref={elRef} className={className} style={{ width: '100%', height }} />;
+  return <div ref={elRef} className={`overflow-hidden ${className}`} style={{ width: '100%', height }} />;
 }

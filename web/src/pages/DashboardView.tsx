@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Sun, Home, BatteryCharging, BatteryMedium, ArrowLeftRight, Zap,
-  Sparkles, Bell, ArrowUpRight, PiggyBank, BarChart3, MoreHorizontal, Save,
+  Sparkles, Bell, ArrowUpRight, PiggyBank, BarChart3, MoreHorizontal, Save, MapPin, User,
 } from 'lucide-react';
 import { ActivityRings } from '@/components/hairline/activity-rings';
 import { ActionButton } from '@/components/hairline/action-button';
@@ -273,9 +273,51 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
     />
   );
 
-  const devicePreviewCard = (
-    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card overflow-hidden cursor-pointer flex flex-col flex-1">
-      <div className="flex flex-1 min-h-[176px] items-center justify-center bg-muted/30 overflow-hidden">
+  const devicePreviewCard = viewport === 'mobile' ? (
+    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card flex overflow-hidden p-0 cursor-pointer">
+      <div className="relative w-24 shrink-0 overflow-hidden bg-primary/80">
+        {view.device.imageUrl ? (
+          <img src={view.device.imageUrl} alt={view.device.name} className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full items-center justify-center p-2.5">
+            <div className="w-16"><InverterArt soc={n?.soc ?? 0} online={online} /></div>
+          </div>
+        )}
+        <span className={`absolute left-2 top-2 h-2 w-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-zinc-400'}`} />
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3">
+        <div className="space-y-0.5">
+          <div className="truncate text-sm font-semibold">{view.device.name}</div>
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
+            <User className="h-3 w-3 shrink-0" />
+            <span className="truncate">{view.device.owner?.name ?? '–'}</span>
+          </p>
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
+            <MapPin className="h-3 w-3 shrink-0" />
+            <span className="truncate">{view.device.location || 'Lokasi belum diset'}</span>
+          </p>
+        </div>
+
+        <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-[11px] stat-num text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <Sun className="h-3 w-3 text-solar" /> {n ? `${fmtW(n.pvW)} W` : '–'}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <ArrowLeftRight className="h-3 w-3 text-energy" /> {n ? `${fmtW(n.gridW)} W` : '–'}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Home className="h-3 w-3 text-battery" /> {n ? `${fmtW(n.loadW)} W` : '–'}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <BatteryMedium className="h-3 w-3" style={{ color: 'var(--grid)' }} /> {n ? `${fmtW(Math.abs(n.battW))} W` : '–'}
+          </span>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card overflow-hidden cursor-pointer flex flex-col">
+      <div className="flex h-44 items-center justify-center bg-muted/30 overflow-hidden">
         {view.device.imageUrl ? (
           <img src={view.device.imageUrl} alt={view.device.name} className="h-full w-full object-cover" />
         ) : (
@@ -409,6 +451,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       weather={view.weather ?? []}
       weatherHourly={view.weatherHourly ?? []}
       sunnyPotentialKwh={view.sunnyPotentialKwh}
+      compact={viewport === 'mobile'}
     />
   );
 
@@ -431,14 +474,14 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
   if (viewport === 'mobile') {
     return (
       <div className="space-y-3 fade-up">
+        {weatherCard}
         {flowCard}
         {toggleStatCards}
+        {devicePreviewCard}
         {monthSummaryCard}
-        {weatherCard}
         {hematCard}
         {chartCard}
         {alertsCard}
-        {devicePreviewCard}
       </div>
     );
   }

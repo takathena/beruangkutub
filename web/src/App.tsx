@@ -44,6 +44,7 @@ function InnerApp() {
     if (window.location.hash !== `#${view}`) {
       window.history.replaceState(null, "", `#${view}`);
     }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
   }, [view]);
 
   if (!authChecked) {

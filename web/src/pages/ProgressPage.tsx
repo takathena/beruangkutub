@@ -263,7 +263,7 @@ export function ProgressPage() {
               <CalendarDays className="h-4 w-4 text-energy" /> Kalender tahunan ({selMonth.slice(0, 4)})
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {MONTH_SHORT.map((name, idx) => {
               const mStr = `${selMonth.slice(0, 4)}-${String(idx + 1).padStart(2, '0')}`;
               const mRow = yearData?.months.find((x) => x.month === mStr);
@@ -280,7 +280,7 @@ export function ProgressPage() {
                   )}
                 >
                   <div className="text-[11px] font-semibold">{name}</div>
-                  <div className="mt-1 flex flex-wrap gap-[2px]">
+                  <div className="mt-1.5 grid grid-cols-7 gap-[3px] w-fit">
                     {Array.from({ length: 28 }, (_, di) => {
                       const ch = mRow?.days[di] ?? ' ';
                       return (

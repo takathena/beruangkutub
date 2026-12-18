@@ -53,7 +53,7 @@ export function EnergyFlow({ online, pvW, loadW, battW, soc, gridW }: EnergyFlow
   });
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full overflow-hidden">
       <svg viewBox="0 0 720 340" className="w-full h-auto" role="img" aria-label="Diagram aliran energi">
         <defs>
           <filter id="flowGlow" x="-80" y="-80" width="880" height="500" filterUnits="userSpaceOnUse">
