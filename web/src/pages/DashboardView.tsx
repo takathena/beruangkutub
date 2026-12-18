@@ -286,32 +286,17 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         <span className={`absolute left-2 top-2 h-2 w-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-zinc-400'}`} />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-3">
-        <div className="space-y-0.5">
+      <div className="flex min-w-0 flex-1 flex-col justify-center p-3.5">
+        <div className="space-y-1">
           <div className="truncate text-sm font-semibold">{view.device.name}</div>
-          <p className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
-            <User className="h-3 w-3 shrink-0" />
+          <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground truncate">
+            <User className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{view.device.owner?.name ?? '–'}</span>
           </p>
-          <p className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
-            <MapPin className="h-3 w-3 shrink-0" />
+          <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground truncate">
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{view.device.location || 'Lokasi belum diset'}</span>
           </p>
-        </div>
-
-        <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-[11px] stat-num text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <Sun className="h-3 w-3 text-solar" /> {n ? `${fmtW(n.pvW)} W` : '–'}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <ArrowLeftRight className="h-3 w-3 text-energy" /> {n ? `${fmtW(n.gridW)} W` : '–'}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Home className="h-3 w-3 text-battery" /> {n ? `${fmtW(n.loadW)} W` : '–'}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <BatteryMedium className="h-3 w-3" style={{ color: 'var(--grid)' }} /> {n ? `${fmtW(Math.abs(n.battW))} W` : '–'}
-          </span>
         </div>
       </div>
     </div>

@@ -275,12 +275,12 @@ export function ProgressPage() {
                   onClick={() => setSelMonth(mStr)}
                   aria-label={`${name} ${selMonth.slice(0, 4)}`}
                   className={cn(
-                    'rounded-xl border p-2 text-left transition',
-                    active ? 'border-foreground bg-accent' : 'border-border/70 hover:bg-accent/50',
+                    'flex flex-col items-center rounded-xl p-2 text-center transition',
+                    active ? 'bg-accent ring-1 ring-border' : 'hover:bg-accent/40',
                   )}
                 >
-                  <div className="text-[11px] font-semibold">{name}</div>
-                  <div className="mt-1.5 grid grid-cols-7 gap-[3px] w-fit">
+                  <div className="text-[11px] font-semibold text-center">{name}</div>
+                  <div className="mt-1.5 mx-auto grid grid-cols-7 gap-[3px] w-fit">
                     {Array.from({ length: 28 }, (_, di) => {
                       const ch = mRow?.days[di] ?? ' ';
                       return (
@@ -320,14 +320,14 @@ export function ProgressPage() {
             <div
               key={c.key}
               className={cn(
-                'flex flex-col items-center justify-center rounded-xl border py-2 text-xs',
+                'flex flex-col items-center justify-center rounded-xl py-2 text-xs',
                 c.state === 'green'
-                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400 font-bold'
+                  ? 'bg-emerald-500/15 text-emerald-400 font-bold'
                   : c.state === 'yellow'
-                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                    ? 'bg-amber-500/10 text-amber-400'
                     : c.state === 'red'
-                      ? 'border-rose-500/25 bg-rose-500/5 text-muted-foreground'
-                      : 'border-border/50 text-muted-foreground/70',
+                      ? 'bg-rose-500/10 text-muted-foreground'
+                      : 'bg-muted/20 text-muted-foreground/70',
               )}
               title={c.hemat != null ? `${c.key}: ${fmtKwh(c.hemat)} kWh` : c.key}
             >

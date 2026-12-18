@@ -316,9 +316,11 @@ function MobileShell({ children }: { children: ReactNode }) {
               onClick={() => { setView(it.key); setMoreOpen(false); }}
               className={cn('relative flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium', active ? 'text-primary font-semibold' : 'text-muted-foreground')}
             >
-              <Icon className="h-4 w-4" />
+              <span className="relative inline-flex">
+                <Icon className="h-4 w-4" />
+                {it.key === 'alerts' && unread > 0 && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-primary" />}
+              </span>
               <span>{it.label}</span>
-              {it.key === 'alerts' && unread > 0 && <span className="absolute right-5 top-0.5 h-2 w-2 rounded-full bg-primary" />}
             </button>
           );
         })}
