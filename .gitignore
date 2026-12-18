@@ -1,0 +1,6 @@
+# Dependencies & build outputs
+web/node_modules/
+web/dist/
+server/beruangkutub-server
+*.log
+.env
