@@ -37,7 +37,7 @@ export function ToggleMetricCard({
       onClick={clickable ? onToggle : undefined}
       onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle?.(); } } : undefined}
       className={cn(
-        'pb-card flex h-full flex-col p-3.5 overflow-hidden select-none',
+        'pb-card flex flex-col p-3.5 overflow-hidden select-none',
         clickable && 'cursor-pointer',
         highlightBorder && 'border-emerald-500/70 ring-1 ring-emerald-500/20',
         className,

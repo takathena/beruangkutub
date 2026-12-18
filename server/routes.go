@@ -67,6 +67,7 @@ func buildRouter(s *AppState) http.Handler {
 	mux.HandleFunc("POST /api/me/password", h(changePasswordHandler))
 	mux.HandleFunc("GET /api/meta", h(getMetaHandler))
 	mux.HandleFunc("GET /api/geocode", h(geocodeRouteHandler))
+	mux.HandleFunc("GET /api/regions", h(regionsRouteHandler))
 
 	// Devices, Dashboard, Settings
 	mux.HandleFunc("GET /api/devices", h(listDevicesHandler))

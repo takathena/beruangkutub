@@ -130,6 +130,8 @@ export function ProgressPage() {
             best={Math.max(data.bestStreak, data.streak)}
             date={todayKey}
             locale="id-ID"
+            showAction={false}
+            borderless
           />
           <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/60 pt-3 text-center">
             <div><div className="stat-num text-sm font-bold">{data.streak} hari</div><div className="text-[10px] text-muted-foreground">Streak saat ini</div></div>

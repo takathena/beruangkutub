@@ -385,3 +385,91 @@ func geocode(s *AppState, q string) Obj {
 	}
 	return Obj{"results": results}
 }
+
+var (
+	regCacheMu sync.Mutex
+	regCache   = map[string]struct {
+		exp  time.Time
+		data []any
+	}{}
+)
+
+// regionsLookup mengambil daftar wilayah Indonesia berjenjang (provinsi -> kab/kota -> kecamatan -> desa)
+// dari wilayah.id dan melakukan lookup koordinat persis dari adm4.csv BMKG.
+func regionsLookup(s *AppState, level, code string) Obj {
+	if level == "resolve" && code != "" {
+		pts := wxLoadAdm4()
+		for _, pt := range pts {
+			if pt.code == code {
+				return Obj{"ok": true, "code": pt.code, "lat": pt.lat, "lon": pt.lon, "exact": true}
+			}
+		}
+		// Fallback prefix match (kecamatan / kabupaten)
+		prefix := code + "."
+		for _, pt := range pts {
+			if strings.HasPrefix(pt.code, prefix) {
+				return Obj{"ok": true, "code": pt.code, "lat": pt.lat, "lon": pt.lon, "exact": false}
+			}
+		}
+		return Obj{"ok": false}
+	}
+
+	var path string
+	switch level {
+	case "", "provinces":
+		path = "provinces.json"
+	case "regencies":
+		if code == "" {
+			return Obj{"items": []any{}}
+		}
+		path = "regencies/" + url.PathEscape(code) + ".json"
+	case "districts":
+		if code == "" {
+			return Obj{"items": []any{}}
+		}
+		path = "districts/" + url.PathEscape(code) + ".json"
+	case "villages":
+		if code == "" {
+			return Obj{"items": []any{}}
+		}
+		path = "villages/" + url.PathEscape(code) + ".json"
+	default:
+		return Obj{"items": []any{}}
+	}
+
+	regCacheMu.Lock()
+	if c, ok := regCache[path]; ok && time.Now().Before(c.exp) {
+		items := c.data
+		regCacheMu.Unlock()
+		return Obj{"items": items}
+	}
+	regCacheMu.Unlock()
+
+	rawURL := "https://wilayah.id/api/" + path
+	raw, ok := wxGetJSON(context.Background(), s, rawURL)
+	if !ok {
+		return Obj{"items": []any{}}
+	}
+	m, _ := raw.(map[string]any)
+	arr, _ := m["data"].([]any)
+	items := make([]any, 0, len(arr))
+	for _, it := range arr {
+		row, _ := it.(map[string]any)
+		if row == nil {
+			continue
+		}
+		items = append(items, Obj{
+			"code": row["code"],
+			"name": row["name"],
+		})
+	}
+	if len(items) > 0 {
+		regCacheMu.Lock()
+		regCache[path] = struct {
+			exp  time.Time
+			data []any
+		}{exp: time.Now().Add(24 * time.Hour), data: items}
+		regCacheMu.Unlock()
+	}
+	return Obj{"items": items}
+}

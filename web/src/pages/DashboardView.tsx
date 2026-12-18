@@ -268,8 +268,8 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
   );
 
   const devicePreviewCard = (
-    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card overflow-hidden cursor-pointer">
-      <div className="flex h-44 items-center justify-center bg-muted/30 overflow-hidden">
+    <div onClick={() => setView('devices')} role="button" tabIndex={0} className="pb-card overflow-hidden cursor-pointer flex flex-col flex-1">
+      <div className="flex flex-1 min-h-[176px] items-center justify-center bg-muted/30 overflow-hidden">
         {view.device.imageUrl ? (
           <img src={view.device.imageUrl} alt={view.device.name} className="h-full w-full object-cover" />
         ) : (

@@ -133,9 +133,11 @@ export function AlertsPage() {
                       <span className="text-[11px] text-muted-foreground">{a.deviceName}</span>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{a.message}</p>
-                    <div className="mt-1 text-[10px] text-muted-foreground inline-flex items-center gap-1">
-                      <Bell className="h-2.5 w-2.5" /> {a.delivered ? 'Terkirim ke Telegram' : 'Tercatat di sistem'}
-                    </div>
+                    {a.delivered && (
+                      <div className="mt-1 text-[10px] text-muted-foreground inline-flex items-center gap-1">
+                        <Bell className="h-2.5 w-2.5" /> Terkirim ke Telegram
+                      </div>
+                    )}
                   </div>
                 </div>
               </SwipeActions>

@@ -184,6 +184,15 @@ func getMetaHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	}), nil
 }
 
+// GET /api/regions?level=provinces|regencies|districts|villages|resolve&code=
+func regionsRouteHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
+	if _, e := requireAuth(s, r); e != nil {
+		return nil, e
+	}
+	q := r.URL.Query()
+	return resOk(regionsLookup(s, strings.TrimSpace(q.Get("level")), strings.TrimSpace(q.Get("code")))), nil
+}
+
 // GET /api/geocode?q=
 func geocodeRouteHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	if _, e := requireAuth(s, r); e != nil {

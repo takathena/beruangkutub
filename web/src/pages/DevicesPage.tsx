@@ -4,6 +4,8 @@ import {
   Search, X, KeyRound, Copy, Check, Eye, EyeOff, RefreshCw, Sliders, ShieldAlert, Image as ImgIcon,
 } from 'lucide-react';
 import { LiquidTabs } from '@/components/hairline/liquid-tabs';
+import { RegionCascadePicker } from '@/components/RegionCascadePicker';
+import { UiSelect } from '@/components/UiSelect';
 import { EnergyFlow } from '@/components/EnergyFlow';
 import { InverterArt, SocRing } from '@/components/DeviceVisuals';
 import { apiGet, apiPost, cn, fmtDate, fmtDateTime, fmtW, timeAgo, type DeviceRow, type WritableField } from '@/lib/api';
@@ -20,7 +22,7 @@ type DeviceSettingsRes = {
 };
 
 export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
-  const { devices, profiles, session, selectedDeviceId, setSelectedDeviceId, bumpRefresh } = useApp();
+  const { devices, profiles, session, selectedDeviceId, setSelectedDeviceId, bumpRefresh, loadBootstrap } = useApp();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -37,9 +39,6 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
   const [tokenBusy, setTokenBusy] = useState(false);
 
   const [imgDraft, setImgDraft] = useState('');
-  const [locQuery, setLocQuery] = useState('');
-  const [locResults, setLocResults] = useState<Array<{ label: string; lat: number; lon: number }>>([]);
-  const [locBusy, setLocBusy] = useState(false);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -71,8 +70,6 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
     if (!openDev) return;
     setRevealed(null);
     setImgDraft(openDev.imageUrl ?? '');
-    setLocQuery(openDev.location ?? '');
-    setLocResults([]);
     loadSettings(openDev.id);
   }, [openDev?.id]);
 
@@ -140,25 +137,12 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
     }
   };
 
-  const searchLocation = async () => {
-    if (locQuery.trim().length < 2) return;
-    setLocBusy(true);
-    try {
-      const r = await apiGet<{ results: Array<{ label: string; lat: number; lon: number }> }>(`/api/geocode?q=${encodeURIComponent(locQuery.trim())}`);
-      setLocResults(r.results ?? []);
-    } catch {
-      toast.error('Gagal mencari lokasi');
-    } finally {
-      setLocBusy(false);
-    }
-  };
-
   const applyLocation = async (loc: { label: string; lat: number; lon: number }) => {
     if (!openDev) return;
     try {
       await apiPost('/api/device-location', { deviceId: openDev.id, label: loc.label, lat: loc.lat, lon: loc.lon });
       toast.success('Lokasi & cuaca BMKG diperbarui');
-      setLocResults([]);
+      await loadBootstrap();
       bumpRefresh();
     } catch {
       toast.error('Gagal memperbarui lokasi');
@@ -170,6 +154,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
     try {
       await apiPost('/api/device-image', { deviceId: openDev.id, imageUrl: imgDraft.trim() });
       toast.success('Foto perangkat diperbarui');
+      await loadBootstrap();
       bumpRefresh();
     } catch {
       toast.error('URL foto tidak valid');
@@ -199,21 +184,19 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
 
         <div className="flex items-center gap-2 shrink-0">
           {w.options && w.options.length > 0 ? (
-            <select
+            <UiSelect
               value={String(val ?? reported ?? w.options[0])}
-              onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: e.target.value }))}
-              className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
-            >
-              {w.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-            </select>
+              onChange={(v) => setDrafts((p) => ({ ...p, [w.id]: v }))}
+              className="!w-36 h-8 text-xs"
+              options={w.options.map((opt) => ({ value: opt, label: opt }))}
+            />
           ) : w.choices && w.choices.length > 0 ? (
-            <select
+            <UiSelect
               value={String(val ?? reported ?? w.choices[0].value)}
-              onChange={(e) => setDrafts((p) => ({ ...p, [w.id]: Number(e.target.value) }))}
-              className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
-            >
-              {w.choices.map((ch) => <option key={ch.value} value={ch.value}>{ch.label}</option>)}
-            </select>
+              onChange={(v) => setDrafts((p) => ({ ...p, [w.id]: Number(v) }))}
+              className="!w-40 h-8 text-xs"
+              options={w.choices.map((ch) => ({ value: String(ch.value), label: ch.label }))}
+            />
           ) : w.type === 'bool' ? (
             <input
               type="checkbox"
@@ -260,15 +243,16 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span><strong className="text-foreground">{onlineCount}</strong> online · {devices.length - onlineCount} offline</span>
-          <select
+          <UiSelect
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'online' | 'offline')}
-            className="h-9 rounded-full border border-input bg-card px-3 text-xs font-medium"
-          >
-            <option value="all">Semua perangkat</option>
-            <option value="online">Online saja</option>
-            <option value="offline">Offline saja</option>
-          </select>
+            onChange={(v) => setStatusFilter(v as 'all' | 'online' | 'offline')}
+            className="!w-40 h-9 rounded-full bg-card text-xs font-medium"
+            options={[
+              { value: 'all', label: 'Semua perangkat' },
+              { value: 'online', label: 'Online saja' },
+              { value: 'offline', label: 'Offline saja' },
+            ]}
+          />
         </div>
       </div>
 
@@ -550,27 +534,14 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                 <div className="space-y-4">
                   <div className="rounded-xl border border-border p-3.5 space-y-2.5">
                     <div className="text-xs font-semibold flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" /> Lokasi Perangkat (Cuaca BMKG)</div>
-                    <div className="flex gap-2">
-                      <input
-                        value={locQuery}
-                        onChange={(e) => setLocQuery(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') void searchLocation(); }}
-                        placeholder="Ketik kecamatan / kota..."
-                        className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-xs"
-                      />
-                      <button type="button" disabled={locBusy} onClick={() => void searchLocation()} className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">
-                        {locBusy ? 'Cari…' : 'Cari'}
-                      </button>
-                    </div>
-                    {locResults.length > 0 && (
-                      <div className="max-h-44 overflow-y-auto divide-y divide-border/50 rounded-lg border border-border">
-                        {locResults.map((r, i) => (
-                          <button key={i} type="button" onClick={() => void applyLocation(r)} className="w-full p-2 text-left text-xs hover:bg-accent">
-                            {r.label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    <RegionCascadePicker
+                      initialLabel={openDev.location}
+                      onSelect={(sel) => {
+                        if (sel.lat != null && sel.lon != null) {
+                          void applyLocation({ label: sel.label, lat: sel.lat, lon: sel.lon });
+                        }
+                      }}
+                    />
                   </div>
 
                   <div className="rounded-xl border border-border p-3.5 space-y-2.5">

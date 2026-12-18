@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   LayoutDashboard, Cpu, Bell, FileBarChart2, Flame, Shield, Settings as SettingsIcon,
-  Sun, Moon, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X, UserCheck, ChevronDown,
+  Sun, Moon, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X, UserCheck,
 } from 'lucide-react';
 import { BearLogo } from '@/components/DeviceVisuals';
 import { apiGet, apiPost, cn } from '@/lib/api';
+import { UiSelect } from '@/components/UiSelect';
 import { useApp, type NavView } from '@/lib/store';
 import type { ViewportMode } from '@/hooks/useViewportMode';
 import { toast } from 'sonner';
@@ -73,24 +74,17 @@ function DeviceSelect({ compact = false }: { compact?: boolean }) {
   const { devices, selectedDeviceId, setSelectedDeviceId } = useApp();
   if (devices.length === 0) return null;
   return (
-    <div className="relative">
-      <select
-        aria-label="Pilih Inverter"
-        value={selectedDeviceId}
-        onChange={(e) => setSelectedDeviceId(e.target.value)}
-        className={cn(
-          'w-full appearance-none rounded-xl border border-border bg-card/80 pr-7 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/40',
-          compact ? 'h-8 pl-2.5 max-w-[155px] truncate' : 'h-9 pl-3',
-        )}
-      >
-        {devices.map((d) => (
-          <option key={d.id} value={d.id} className="bg-popover text-popover-foreground">
-            {d.status === 'online' ? 'â— ' : '○ '}{d.name}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-    </div>
+    <UiSelect
+      ariaLabel="Pilih Inverter"
+      value={selectedDeviceId}
+      onChange={setSelectedDeviceId}
+      className={compact ? '!h-8 max-w-[165px] rounded-xl bg-card/80 text-xs font-semibold' : '!h-9 rounded-xl bg-card/80 text-xs font-semibold'}
+      options={devices.map((d) => ({
+        value: d.id,
+        label: d.name,
+        dot: d.status === 'online' ? 'online' : 'offline',
+      }))}
+    />
   );
 }
 

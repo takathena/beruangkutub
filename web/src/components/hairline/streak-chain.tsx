@@ -40,6 +40,8 @@ export interface StreakChainProps extends Omit<React.HTMLAttributes<HTMLDivEleme
   defaultToday?: boolean;
   /** Save today. Throw or reject to undo it on screen. */
   onCompleteToday?: () => Promise<unknown> | void;
+  showAction?: boolean;
+  borderless?: boolean;
   /** When today ends, for "5h 12m left". */
   deadline?: Date | string | number;
   /** Streak freezes still available. */
@@ -100,6 +102,8 @@ export function StreakChain({
   actionLabel = "Complete today",
   colors = DEFAULT_COLORS,
   locale = "en-US",
+  showAction = true,
+  borderless = false,
   className = "",
   ...props
 }: StreakChainProps) {
@@ -328,9 +332,9 @@ export function StreakChain({
   const ink = mix("var(--foreground)", 26, "var(--border)");
 
   return (
-    <div ref={rootRef} className={`w-full rounded-[22px] bg-background shadow-[0_0_0_1px_var(--border)] ${className}`} {...props}>
+    <div ref={rootRef} className={borderless ? `w-full bg-transparent ${className}` : `w-full rounded-[22px] bg-background shadow-[0_0_0_1px_var(--border)] ${className}`} {...props}>
       <div aria-hidden="true" data-natural-width className="grid h-0" style={{ gridTemplateColumns: "minmax(0, 400px)" }} />
-      <div className="p-4 sm:p-5">
+      <div className={borderless ? "pt-1" : "p-4 sm:p-5"}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[12.5px] text-muted-foreground">{title}</p>
@@ -505,6 +509,7 @@ export function StreakChain({
           </div>
         )}
 
+{showAction && (
         <button
           type="button"
           onClick={complete}
@@ -518,6 +523,7 @@ export function StreakChain({
         >
           <TextMorph>{done ? "Done for today" : actionLabel}</TextMorph>
         </button>
+                )}
         <p className="sr-only" aria-live="polite">
           {said}
         </p>

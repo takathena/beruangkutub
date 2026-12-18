@@ -7,7 +7,6 @@ import {
   History,
   Key,
   Layers,
-  MapPin,
   Plus,
   Power,
   Search,
@@ -23,6 +22,8 @@ import { useApp } from "@/lib/store";
 import { ActionButton } from "@/components/hairline/action-button";
 import { LiquidTabs } from "@/components/hairline/liquid-tabs";
 import type { ViewportMode } from "@/hooks/useViewportMode";
+import { RegionCascadePicker } from "@/components/RegionCascadePicker";
+import { UiSelect } from "@/components/UiSelect";
 
 interface AdminCounts {
   users: number;
@@ -73,12 +74,6 @@ interface AuditRow {
   ts: string;
 }
 
-interface GeoCandidate {
-  display: string;
-  lat: number;
-  lon: number;
-}
-
 export function AdminPage({ viewport }: { viewport: ViewportMode }) {
   const { devices, profiles, users, loadBootstrap } = useApp();
   const [tab, setTab] = useState("ringkasan");
@@ -100,8 +95,6 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
   const [obLat, setObLat] = useState("");
   const [obLon, setObLon] = useState("");
   const [obActiveDays, setObActiveDays] = useState("30");
-  const [geoQuery, setGeoQuery] = useState("");
-  const [geoResults, setGeoResults] = useState<GeoCandidate[]>([]);
   const [createdToken, setCreatedToken] = useState<{ name: string; token: string } | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
 
@@ -184,17 +177,6 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
     if (tab === "profil") void refreshProfiles();
     if (tab === "audit") void refreshAudit();
   }, [tab, refreshUsers, refreshProfiles, refreshAudit]);
-
-  const searchLocation = async () => {
-    if (geoQuery.trim().length < 2) return;
-    try {
-      const res = await apiGet<{ results: GeoCandidate[] }>(`/api/geocode?q=${encodeURIComponent(geoQuery.trim())}`);
-      setGeoResults(res.results || []);
-      if (!res.results?.length) toast.info("Lokasi tidak ditemukan.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal mencari lokasi.");
-    }
-  };
 
   const handleOnboard = async () => {
     if (!obName.trim() || !obSerial.trim() || !obProfileKey) {
@@ -474,31 +456,21 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
             </div>
             <div>
               <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Pemilik</label>
-              <select
+              <UiSelect
                 value={obOwnerId}
-                onChange={(e) => setObOwnerId(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[13px]"
-              >
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.email})
-                  </option>
-                ))}
-              </select>
+                onChange={setObOwnerId}
+                className="h-9 text-[13px]"
+                options={users.map((u) => ({ value: u.id, label: u.name }))}
+              />
             </div>
             <div>
               <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Profil Inverter</label>
-              <select
+              <UiSelect
                 value={obProfileKey}
-                onChange={(e) => setObProfileKey(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[13px]"
-              >
-                {profiles.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.vendor} — {p.model}
-                  </option>
-                ))}
-              </select>
+                onChange={setObProfileKey}
+                className="h-9 text-[13px]"
+                options={profiles.map((p) => ({ value: p.key, label: `${p.vendor} — ${p.model}` }))}
+              />
             </div>
             <div>
               <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">
@@ -525,62 +497,16 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] p-3 space-y-2.5 bg-[var(--secondary)]/30">
-            <div className="text-[11.5px] font-medium flex items-center gap-1.5">
-              <MapPin className="size-3.5 text-[var(--accent-blue)]" /> Cari Koordinat BMKG
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={geoQuery}
-                onChange={(e) => setGeoQuery(e.target.value)}
-                placeholder="Cari kelurahan/kecamatan (cth: Tlogorejo Malang)"
-                className="flex-1 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px]"
-              />
-              <button
-                type="button"
-                onClick={searchLocation}
-                className="px-3 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[12px]"
-              >
-                Cari
-              </button>
-            </div>
-            {geoResults.length > 0 && (
-              <div className="max-h-32 overflow-y-auto space-y-1">
-                {geoResults.map((g, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setObLocation(g.display.split(",").slice(0, 3).join(","));
-                      setObLat(String(g.lat.toFixed(4)));
-                      setObLon(String(g.lon.toFixed(4)));
-                      setGeoResults([]);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--background)] text-[11.5px] truncate"
-                  >
-                    {g.display} ({g.lat.toFixed(3)}, {g.lon.toFixed(3)})
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={obLat}
-                onChange={(e) => setObLat(e.target.value)}
-                placeholder="Latitude (opsional)"
-                className="h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] stat-num"
-              />
-              <input
-                type="text"
-                value={obLon}
-                onChange={(e) => setObLon(e.target.value)}
-                placeholder="Longitude (opsional)"
-                className="h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] stat-num"
-              />
-            </div>
-          </div>
+          <RegionCascadePicker
+            initialLabel={obLocation || undefined}
+            onSelect={(sel) => {
+              if (sel.label) setObLocation(sel.label);
+              if (sel.lat != null && sel.lon != null) {
+                setObLat(sel.lat.toFixed(4));
+                setObLon(sel.lon.toFixed(4));
+              }
+            }}
+          />
 
           <ActionButton
             action={handleOnboard}
@@ -659,18 +585,13 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                      <select
+                      <UiSelect
+                        ariaLabel="Pindah Pemilik"
                         value={d.owner?.id || ""}
-                        onChange={(e) => assignOwner(d.id, e.target.value)}
-                        className="h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 text-[11.5px]"
-                        title="Pindah Pemilik"
-                      >
-                        {users.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => assignOwner(d.id, v)}
+                        className="!w-44 h-8 text-[11.5px]"
+                        options={users.map((u) => ({ value: u.id, label: u.name }))}
+                      />
 
                       <button
                         onClick={() => toggleDevice(d.id)}
@@ -753,14 +674,15 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
               className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[12.5px]"
             />
             <div className="grid grid-cols-2 gap-2">
-              <select
+              <UiSelect
                 value={newUserRole}
-                onChange={(e) => setNewUserRole(e.target.value)}
-                className="h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 text-[12.5px]"
-              >
-                <option value="client">Klien</option>
-                <option value="admin">Admin</option>
-              </select>
+                onChange={setNewUserRole}
+                className="h-9 text-[12.5px]"
+                options={[
+                  { value: "client", label: "Klien" },
+                  { value: "admin", label: "Admin" },
+                ]}
+              />
               <input
                 type="number"
                 value={newUserRate}
