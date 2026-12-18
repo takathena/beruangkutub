@@ -1,4 +1,4 @@
-// Diagram aliran energi SVG orthogonal siku 90Â° tegas tanpa node gateway (persis PolarBear).
+// Diagram aliran energi SVG orthogonal siku 90° tegas tanpa node gateway (persis PolarBear).
 const numFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 const W = (v: number) => `${numFmt.format(v)} W`;
 
@@ -92,9 +92,9 @@ export function EnergyFlow({ online, pvW, loadW, battW, soc, gridW }: EnergyFlow
 
         <g className={battActive ? '' : 'opacity-60'}>
           <image href="/flow/battery.png" x="577" y="49" width="46" height="76" preserveAspectRatio="xMidYMid meet" />
-          <text x="600" y="136" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">BATERAI Â· {Math.round(soc)}%</text>
+          <text x="600" y="136" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">BATERAI · {Math.round(soc)}%</text>
           <text x="600" y="152" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--grid)" className="stat-num">
-            {charging ? 'â†‘ ' : discharging ? 'â†“ ' : ''}{W(battFlow)}
+            {charging ? '↑ ' : discharging ? '↓ ' : ''}{W(battFlow)}
           </text>
         </g>
 

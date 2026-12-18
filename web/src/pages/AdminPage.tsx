@@ -403,7 +403,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
             <h2 className="text-[13.5px] font-semibold">Masa Aktif Segera Habis (&le; 14 Hari)</h2>
             {expiring.length === 0 ? (
               <p className="text-[12px] text-[var(--muted-foreground)]">
-                Semua perangkat aktif aman â€” tidak ada yang habis dalam 14 hari ke depan.
+                Semua perangkat aktif aman — tidak ada yang habis dalam 14 hari ke depan.
               </p>
             ) : (
               <div className="space-y-2">
@@ -495,14 +495,14 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
               >
                 {profiles.map((p) => (
                   <option key={p.key} value={p.key}>
-                    {p.vendor} â€” {p.model}
+                    {p.vendor} — {p.model}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">
-                Masa Aktif (Hari) â€” kosongkan = tanpa batas
+                Masa Aktif (Hari) — kosongkan = tanpa batas
               </label>
               <input
                 type="number"
@@ -629,8 +629,8 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                 : acc?.status === "expired"
                 ? "Masa Aktif Habis"
                 : acc?.daysLeft != null
-                ? `Aktif Â· Sisa ${acc.daysLeft} hari`
-                : "Aktif Â· Tanpa Batas";
+                ? `Aktif · Sisa ${acc.daysLeft} hari`
+                : "Aktif · Tanpa Batas";
               const statusCls =
                 acc?.isDisabled || acc?.status === "expired"
                   ? "bg-red-500/15 text-red-500"
@@ -654,7 +654,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                         </span>
                       </div>
                       <div className="text-[11.5px] text-[var(--muted-foreground)] mt-0.5">
-                        {d.serial || "-"} Â· {d.profileKey} Â· Pemilik: {d.owner?.name || "-"}
+                        {d.serial || "-"} · {d.profileKey} · Pemilik: {d.owner?.name || "-"}
                       </div>
                     </div>
 
@@ -827,7 +827,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                       )}
                     </div>
                     <div className="text-[11px] text-[var(--muted-foreground)]">
-                      {u.email} Â· {u.devices} perangkat Â· Rp {u.rateRpPerKwh}/kWh
+                      {u.email} · {u.devices} perangkat · Rp {u.rateRpPerKwh}/kWh
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -869,7 +869,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
               <p className="text-[11.5px] text-[var(--muted-foreground)]">{p.description}</p>
               <div className="text-[11px] text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)] flex justify-between">
                 <span>Key: <code className="font-mono">{p.key}</code></span>
-                <span>{p.deviceCount} perangkat Â· {p.baudrate} bps</span>
+                <span>{p.deviceCount} perangkat · {p.baudrate} bps</span>
               </div>
             </div>
           ))}
@@ -903,7 +903,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
               >
                 <div className="min-w-0">
                   <span className="font-mono font-semibold text-emerald-500">{a.action}</span>
-                  <span className="mx-1.5 text-[var(--muted-foreground)]">Â·</span>
+                  <span className="mx-1.5 text-[var(--muted-foreground)]">·</span>
                   <span>{a.actor}</span>
                   {a.target && <span className="text-[var(--muted-foreground)] ml-1.5">[{a.target}]</span>}
                   {a.detail && <div className="text-[11px] text-[var(--muted-foreground)]">{a.detail}</div>}
@@ -932,7 +932,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Suhu Tinggi (Â°C)</label>
+              <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Suhu Tinggi (°C)</label>
               <input
                 type="number"
                 value={highTempC}

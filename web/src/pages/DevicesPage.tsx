@@ -102,7 +102,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
       if (e.status === 428) {
         setConfirmDangerSpec({ w, val });
       } else if (e.status === 429) {
-        toast.error('Terlalu cepat â€” jeda 10 detik antar perintah');
+        toast.error('Terlalu cepat — jeda 10 detik antar perintah');
       } else if (e.status === 409) {
         toast.error('Masih ada perintah sebelumnya yang belum selesai');
       } else {
@@ -193,7 +193,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
           </div>
           {w.hint && <p className="mt-0.5 text-[11px] text-muted-foreground leading-snug">{w.hint}</p>}
           <div className="mt-0.5 text-[10px] text-muted-foreground">
-            Nilai inverter: <span className="font-mono text-foreground">{reported !== undefined ? String(reported) : 'â€“'}</span> Â· Reg {w.reg}
+            Nilai inverter: <span className="font-mono text-foreground">{reported !== undefined ? String(reported) : '–'}</span> · Reg {w.reg}
           </div>
         </div>
 
@@ -238,7 +238,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
             onClick={() => void sendSetting(w, drafts[w.id] ?? reported)}
             className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold hover:bg-accent disabled:opacity-50"
           >
-            {busyKey === w.id ? 'â€¦' : 'Terapkan'}
+            {busyKey === w.id ? '…' : 'Terapkan'}
           </button>
         </div>
       </div>
@@ -259,7 +259,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
           />
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span><strong className="text-foreground">{onlineCount}</strong> online Â· {devices.length - onlineCount} offline</span>
+          <span><strong className="text-foreground">{onlineCount}</strong> online · {devices.length - onlineCount} offline</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'online' | 'offline')}
@@ -272,7 +272,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
         </div>
       </div>
 
-      {/* Grid kartu perangkat â€” DIRAPIKAN hanya 4 data utama (PV, PLN, Beban, Baterai) */}
+      {/* Grid kartu perangkat — DIRAPIKAN hanya 4 data utama (PV, PLN, Beban, Baterai) */}
       <div className={`grid ${gridCols}`}>
         {visible.map((d) => {
           const isOnline = d.status === 'online';
@@ -326,17 +326,17 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                   {/* HANYA 4 DATA RINGKAS: PV, PLN, Beban, Baterai */}
                   <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border/60 pt-2.5 text-xs stat-num text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5" title="PV">
-                      <Sun className="h-3.5 w-3.5 text-solar" /> {lv ? `${fmtW(lv.pvW)} W` : 'â€“'}
+                      <Sun className="h-3.5 w-3.5 text-solar" /> {lv ? `${fmtW(lv.pvW)} W` : '–'}
                     </span>
                     <span className="inline-flex items-center gap-1.5" title="PLN">
-                      <ArrowLeftRight className="h-3.5 w-3.5 text-energy" /> {lv ? `${fmtW(lv.gridW)} W` : 'â€“'}
+                      <ArrowLeftRight className="h-3.5 w-3.5 text-energy" /> {lv ? `${fmtW(lv.gridW)} W` : '–'}
                     </span>
                     <span className="inline-flex items-center gap-1.5" title="Beban">
-                      <Home className="h-3.5 w-3.5 text-battery" /> {lv ? `${fmtW(lv.loadW)} W` : 'â€“'}
+                      <Home className="h-3.5 w-3.5 text-battery" /> {lv ? `${fmtW(lv.loadW)} W` : '–'}
                     </span>
                     <span className="inline-flex items-center gap-1.5" title="Baterai">
                       {lv && lv.battW < 0 ? <BatteryCharging className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} /> : <BatteryMedium className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} />}
-                      {lv ? `${fmtW(Math.abs(lv.battW))} W` : 'â€“'}
+                      {lv ? `${fmtW(Math.abs(lv.battW))} W` : '–'}
                     </span>
                   </div>
                 </div>
@@ -346,7 +346,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
         })}
       </div>
 
-      {/* Drawer Detail Perangkat â€” ditata rapi dalam Section / Tab */}
+      {/* Drawer Detail Perangkat — ditata rapi dalam Section / Tab */}
       {openDev && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <button type="button" aria-label="Tutup" className="absolute inset-0 bg-black/55 backdrop-blur-[1px]" onClick={() => setOpenId(null)} />
@@ -361,7 +361,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                   </span>
                 </div>
                 <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {profile ? `${profile.vendor} ${profile.model}` : openDev.profileKey} {openDev.serial ? `Â· ${openDev.serial}` : ''}
+                  {profile ? `${profile.vendor} ${profile.model}` : openDev.profileKey} {openDev.serial ? `· ${openDev.serial}` : ''}
                 </div>
               </div>
               <button type="button" onClick={() => setOpenId(null)} className="grid h-8 w-8 place-items-center rounded-full hover:bg-accent">
@@ -417,11 +417,11 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                         </div>
                         <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5">
                           <div className="text-[10px] text-muted-foreground">Suhu Inv</div>
-                          <div className="stat-num text-sm font-bold">{openDev.latest.tempC.toFixed(1)}Â°C</div>
+                          <div className="stat-num text-sm font-bold">{openDev.latest.tempC.toFixed(1)}°C</div>
                         </div>
                         <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5">
                           <div className="text-[10px] text-muted-foreground">Suhu Ruang</div>
-                          <div className="stat-num text-sm font-bold">{openDev.latest.roomTempC != null ? `${openDev.latest.roomTempC.toFixed(1)}Â°C` : 'â€“'}</div>
+                          <div className="stat-num text-sm font-bold">{openDev.latest.roomTempC != null ? `${openDev.latest.roomTempC.toFixed(1)}°C` : '–'}</div>
                         </div>
                       </div>
                       <div className="flex items-center gap-4 rounded-xl border border-border/60 p-3">
@@ -443,17 +443,17 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
               {drawerTab === 'info' && (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-border divide-y divide-border/60 text-xs">
-                    <div className="flex justify-between p-3"><span className="text-muted-foreground">Pemilik</span><span className="font-semibold">{openDev.owner?.name ?? 'â€“'}</span></div>
-                    <div className="flex justify-between p-3"><span className="text-muted-foreground">Lokasi</span><span className="font-semibold text-right">{openDev.location ?? 'â€“'}</span></div>
-                    <div className="flex justify-between p-3"><span className="text-muted-foreground">Terakhir terlihat</span><span className="font-semibold">{openDev.lastSeenAt ? `${fmtDateTime(openDev.lastSeenAt)} WIB` : 'â€“'}</span></div>
+                    <div className="flex justify-between p-3"><span className="text-muted-foreground">Pemilik</span><span className="font-semibold">{openDev.owner?.name ?? '–'}</span></div>
+                    <div className="flex justify-between p-3"><span className="text-muted-foreground">Lokasi</span><span className="font-semibold text-right">{openDev.location ?? '–'}</span></div>
+                    <div className="flex justify-between p-3"><span className="text-muted-foreground">Terakhir terlihat</span><span className="font-semibold">{openDev.lastSeenAt ? `${fmtDateTime(openDev.lastSeenAt)} WIB` : '–'}</span></div>
                     <div className="flex justify-between p-3">
                       <span className="text-muted-foreground">Status Masa Aktif</span>
                       <span className={cn('font-semibold', openDev.access?.status === 'active' ? 'text-emerald-400' : 'text-destructive')}>
                         {openDev.access?.status === 'disabled'
                           ? 'Dinonaktifkan'
                           : openDev.access?.expiresAt
-                            ? `${openDev.access.status === 'active' ? 'Aktif' : 'Expired'} Â· s/d ${fmtDate(openDev.access.expiresAt)} (${openDev.access.daysLeft ?? 0} hari)`
-                            : 'Aktif Â· Tanpa batas'}
+                            ? `${openDev.access.status === 'active' ? 'Aktif' : 'Expired'} · s/d ${fmtDate(openDev.access.expiresAt)} (${openDev.access.daysLeft ?? 0} hari)`
+                            : 'Aktif · Tanpa batas'}
                       </span>
                     </div>
                   </div>
@@ -535,7 +535,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Riwayat Perintah Terakhir</div>
                       {ds.recent.slice(0, 5).map((cmd) => (
                         <div key={cmd.id} className="flex items-center justify-between text-[11px] py-1 border-b border-border/40 last:border-0">
-                          <span className="truncate pr-2">{cmd.label} â†’ <strong>{cmd.value}</strong></span>
+                          <span className="truncate pr-2">{cmd.label} → <strong>{cmd.value}</strong></span>
                           <span className={cn('shrink-0 font-medium', cmd.status === 'ack_ok' ? 'text-emerald-400' : 'text-destructive')}>
                             {cmd.resultDetail || cmd.status}
                           </span>
@@ -559,7 +559,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                         className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-xs"
                       />
                       <button type="button" disabled={locBusy} onClick={() => void searchLocation()} className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">
-                        {locBusy ? 'Cariâ€¦' : 'Cari'}
+                        {locBusy ? 'Cari…' : 'Cari'}
                       </button>
                     </div>
                     {locResults.length > 0 && (

@@ -313,7 +313,7 @@ export function SettingsPage({ viewport }: { viewport: ViewportMode }) {
             <div className="pt-2 border-t border-[var(--border)] flex items-start gap-2.5 text-[12px] text-[var(--muted-foreground)]">
               <Info className="size-4 shrink-0 mt-0.5 text-[var(--accent-blue)]" />
               <span>
-                BeruangKutub Lite Â· Mode layar aktif:{" "}
+                BeruangKutub Lite · Mode layar aktif:{" "}
                 <strong className="text-[var(--foreground)] uppercase">{viewport}</strong>
               </span>
             </div>
@@ -388,7 +388,7 @@ export function SettingsPage({ viewport }: { viewport: ViewportMode }) {
                 <div>
                   <div className="font-semibold text-emerald-500">Terhubung ke Telegram</div>
                   <div className="text-[11px] text-[var(--muted-foreground)] mt-0.5">
-                    Chat ID: <span className="stat-num">{tgLink.link.chatId}</span> Â· sejak {fmtDateTime(tgLink.link.linkedAt)}
+                    Chat ID: <span className="stat-num">{tgLink.link.chatId}</span> · sejak {fmtDateTime(tgLink.link.linkedAt)}
                   </div>
                 </div>
                 <button

@@ -1,4 +1,4 @@
-// BeruangKutub Server (PolarBear Lite) â€” Go + PostgreSQL.
+// BeruangKutub Server (PolarBear Lite) — Go + PostgreSQL.
 package main
 
 import (

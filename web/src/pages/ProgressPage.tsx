@@ -78,7 +78,7 @@ export function ProgressPage() {
   const saveGoal = async () => {
     const v = parseFloat(goalDraft.replace(',', '.'));
     if (!selectedDeviceId || !Number.isFinite(v) || v < 5 || v > 10000) {
-      toast.error('Target harus 5â€“10.000 kWh');
+      toast.error('Target harus 5–10.000 kWh');
       throw new Error('bad goal');
     }
     await apiPost('/api/goals', { deviceId: selectedDeviceId, monthlyKwh: v });
@@ -87,6 +87,13 @@ export function ProgressPage() {
     load();
   };
 
+  if (!selectedDeviceId) {
+    return (
+      <div className="pb-card p-10 text-center text-sm text-muted-foreground">
+        Belum ada perangkat untuk menampilkan streak dan kalender.
+      </div>
+    );
+  }
   if (!data) {
     return <div className="h-64 rounded-xl bg-accent animate-pulse" />;
   }
@@ -173,7 +180,7 @@ export function ProgressPage() {
       <div className="pb-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Flame className="h-4 w-4 text-solar" /> Kalender streak â€” {selMonth}
+            <Flame className="h-4 w-4 text-solar" /> Kalender streak — {selMonth}
           </div>
           <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-400">
             {fmtKwh(data.monthTotalKwh)} / {fmtKwh(data.goalKwh)} kWh

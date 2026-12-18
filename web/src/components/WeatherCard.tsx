@@ -83,19 +83,19 @@ export function WeatherCard({
             {locationLabel}
           </div>
           <div className="mt-1 text-[11px] text-white/85">
-            Potensi PV hari ini Â· <span className="stat-num font-semibold text-white">{sunnyPotentialKwh != null ? `${fmtKwh(sunnyPotentialKwh)} kWh` : 'â€“'}</span>
+            Potensi PV hari ini · <span className="stat-num font-semibold text-white">{sunnyPotentialKwh != null ? `${fmtKwh(sunnyPotentialKwh)} kWh` : '–'}</span>
           </div>
         </div>
 
         <BmkgGif slug={slug} bucket={bucket} />
 
         <div className="absolute inset-x-4 bottom-4 z-10 flex items-end justify-between gap-3">
-          <div className="stat-num text-[32px] font-bold leading-none text-white">{temp}Â°</div>
+          <div className="stat-num text-[32px] font-bold leading-none text-white">{temp}°</div>
           <div className="pb-0.5 text-right">
             <div className="text-base font-semibold leading-tight text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.35)]">
               {desc}
             </div>
-            <div className="text-[10px] text-white/75">BMKG Â· {slug}.gif</div>
+            <div className="text-[10px] text-white/75">BMKG · {slug}.gif</div>
           </div>
         </div>
       </div>
@@ -109,7 +109,7 @@ export function WeatherCard({
                 <div key={w.ts} className="flex flex-col items-center gap-1" title={w.bmkgDesc}>
                   <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">{w.ts.slice(11, 16)}</span>
                   <span style={{ color: WX_COLORS[k] }}><WxIcon cond={k} className="h-4.5 w-4.5" /></span>
-                  <span className="stat-num text-sm font-bold leading-none">{Math.round(w.tempC)}Â°</span>
+                  <span className="stat-num text-sm font-bold leading-none">{Math.round(w.tempC)}°</span>
                 </div>
               );
             })}
@@ -124,7 +124,7 @@ export function WeatherCard({
                     {new Intl.DateTimeFormat('id-ID', { weekday: 'short' }).format(new Date(w.day + 'T00:00:00'))}
                   </span>
                   <span style={{ color: WX_COLORS[k] }}><WxIcon cond={k} className="h-4.5 w-4.5" /></span>
-                  <span className="stat-num text-sm font-bold leading-none">{Math.round(w.tempMaxC)}Â°</span>
+                  <span className="stat-num text-sm font-bold leading-none">{Math.round(w.tempMaxC)}°</span>
                 </div>
               );
             })}

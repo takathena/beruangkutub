@@ -185,8 +185,8 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         onToggle={() => setShowLive((v) => !v)}
         primary={{
           label: 'Baterai',
-          value: n ? `${Math.round(n.soc)}%` : 'â€“',
-          sub: n ? `${n.battW < -1 ? 'Mengisi' : n.battW > 1 ? 'Menguras' : 'Standby'} Â· ${fmtW(Math.abs(n.battW))} W` : 'Menunggu data',
+          value: n ? `${Math.round(n.soc)}%` : '–',
+          sub: n ? `${n.battW < -1 ? 'Mengisi' : n.battW > 1 ? 'Menguras' : 'Standby'} · ${fmtW(Math.abs(n.battW))} W` : 'Menunggu data',
         }}
         secondary={{
           label: 'Baterai hari ini',
@@ -224,11 +224,11 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center">
         <div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Suhu inverter</div>
-          <div className="stat-num text-sm font-semibold">{n ? `${n.tempC.toFixed(1)}Â°C` : 'â€“'}</div>
+          <div className="stat-num text-sm font-semibold">{n ? `${n.tempC.toFixed(1)}°C` : '–'}</div>
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Suhu ruangan</div>
-          <div className="stat-num text-sm font-semibold">{n?.roomTempC != null ? `${n.roomTempC.toFixed(1)}Â°C` : 'â€“'}</div>
+          <div className="stat-num text-sm font-semibold">{n?.roomTempC != null ? `${n.roomTempC.toFixed(1)}°C` : '–'}</div>
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Kemandirian</div>
@@ -254,7 +254,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         label: 'Ringkasan bulan ini',
         value: fmtKwh2(view.monthHematKwh),
         unit: 'kWh dihemat',
-        subAccent: `â‰ˆ ${fmtRp(view.monthHematKwh * rate)}`,
+        subAccent: `≈ ${fmtRp(view.monthHematKwh * rate)}`,
         sub: `PLTS menutup ${Math.round(monthCover)}% kebutuhan listrik bulan ini. Sisa ${fmtKwh(view.monthGridKwh)} kWh masih dari PLN.`,
       }}
       secondary={{
@@ -262,7 +262,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         value: fmtKwh2(view.projHematKwh ?? today.hematKwh),
         unit: 'kWh proyeksi hari ini',
         subAccent: `Rata-rata 7 hari: ${fmtKwh2(view.avg7dHemat)} kWh/hari`,
-        sub: view.yesterday ? `Kemarin hemat ${fmtKwh2(view.yesterday.hematKwh)} kWh Â· bulan lalu ${fmtKwh2(view.monthPrevHematKwh)} kWh.` : `Bulan lalu hemat ${fmtKwh2(view.monthPrevHematKwh)} kWh.`,
+        sub: view.yesterday ? `Kemarin hemat ${fmtKwh2(view.yesterday.hematKwh)} kWh · bulan lalu ${fmtKwh2(view.monthPrevHematKwh)} kWh.` : `Bulan lalu hemat ${fmtKwh2(view.monthPrevHematKwh)} kWh.`,
       }}
     />
   );
@@ -279,11 +279,11 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       <div className="p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="truncate text-sm font-semibold">{view.device.name}</div>
-          <div className="truncate text-[11px] text-muted-foreground">{view.device.owner?.name ?? 'â€“'}</div>
+          <div className="truncate text-[11px] text-muted-foreground">{view.device.owner?.name ?? '–'}</div>
         </div>
         <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{view.device.location || 'Lokasi belum diset'}</div>
         <div className="mt-2 stat-num text-[11px] text-muted-foreground">
-          SOC {n ? `${Math.round(n.soc)}%` : 'â€“'} Â· Beban {n ? `${fmtW(n.loadW)} W` : 'â€“'} Â· Baterai {n ? `${fmtW(Math.abs(n.battW))} W` : 'â€“'}
+          SOC {n ? `${Math.round(n.soc)}%` : '–'} · Beban {n ? `${fmtW(n.loadW)} W` : '–'} · Baterai {n ? `${fmtW(Math.abs(n.battW))} W` : '–'}
         </div>
       </div>
     </div>
@@ -295,7 +295,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Bell className="h-4 w-4 text-muted-foreground" /> Peringatan terbaru
         </div>
-        <button type="button" onClick={() => setView('alerts')} className="text-xs font-medium text-energy hover:underline">Lihat semua â†’</button>
+        <button type="button" onClick={() => setView('alerts')} className="text-xs font-medium text-energy hover:underline">Lihat semua →</button>
       </div>
       {alerts.length === 0 ? (
         <div className="py-8 text-center text-xs text-muted-foreground">Belum ada peringatan.</div>
@@ -306,7 +306,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
               <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === 'critical' ? 'bg-destructive' : a.severity === 'warning' ? 'bg-amber-400' : 'bg-energy'}`} />
               <div className="min-w-0 flex-1">
                 <div className="text-xs leading-snug">{a.message}</div>
-                <div className="mt-0.5 text-[10px] text-muted-foreground">{a.deviceName ?? view.device.name} Â· {timeAgo(a.ts)}</div>
+                <div className="mt-0.5 text-[10px] text-muted-foreground">{a.deviceName ?? view.device.name} · {timeAgo(a.ts)}</div>
               </div>
             </div>
           ))}
@@ -455,7 +455,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
     );
   }
 
-  // DESKTOP (>= 1200px) â€” 100% layout PolarBear asli
+  // DESKTOP (>= 1200px) — 100% layout PolarBear asli
   return (
     <div className="space-y-3 fade-up">
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">

@@ -78,7 +78,7 @@ export function AlertsPage() {
 
   return (
     <div className="space-y-4 fade-up">
-      {/* TANPA 3 card statistik atas â€” langsung floating sticky ButtonGroup bar saat di-scroll */}
+      {/* TANPA 3 card statistik atas — langsung floating sticky ButtonGroup bar saat di-scroll */}
       <div className="sticky top-[70px] z-30 flex justify-center pointer-events-none">
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
           <ButtonGroup
@@ -117,7 +117,7 @@ export function AlertsPage() {
             return (
               <SwipeActions
                 key={a.id}
-                label={`${TYPE_LABELS[a.type] ?? a.type} â€” ${a.deviceName}`}
+                label={`${TYPE_LABELS[a.type] ?? a.type} — ${a.deviceName}`}
                 meta={<span title={fmtDateTime(a.ts)}>{timeAgo(a.ts)}</span>}
                 leading={unread ? [{ id: 'read', label: 'Tandai dibaca', icon: <Check className="h-4 w-4" />, tone: 'primary', onAction: () => markOne(a.id) }] : []}
                 trailing={[{ id: 'open', label: 'Buka perangkat', icon: <MonitorSmartphone className="h-4 w-4" />, onAction: () => { setSelectedDeviceId(a.deviceId); setView('devices'); } }]}

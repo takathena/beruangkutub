@@ -85,7 +85,7 @@ function DeviceSelect({ compact = false }: { compact?: boolean }) {
       >
         {devices.map((d) => (
           <option key={d.id} value={d.id} className="bg-popover text-popover-foreground">
-            {d.status === 'online' ? 'â— ' : 'â—‹ '}{d.name}
+            {d.status === 'online' ? 'â— ' : '○ '}{d.name}
           </option>
         ))}
       </select>
@@ -100,7 +100,7 @@ async function doLogout(loadBootstrap: () => Promise<void>) {
 }
 
 // =========================================================================
-// 1. DESKTOP SHELL (>= 1200px) â€” 100% mirip PolarBear Desktop
+// 1. DESKTOP SHELL (>= 1200px) — 100% mirip PolarBear Desktop
 // =========================================================================
 function DesktopShell({ children }: { children: ReactNode }) {
   const { session, view, setView, dark, toggleDark, sidebarCollapsed, setSidebarCollapsed, loadBootstrap } = useApp();
@@ -182,7 +182,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
           </button>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold tracking-tight">{title}</div>
-            <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">POLARBEAR Â· MONITORING</div>
+            <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">POLARBEAR · MONITORING</div>
           </div>
           {sidebarCollapsed && <DeviceSelect compact />}
           <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-9 w-9 place-items-center rounded-full hover:bg-accent">
@@ -204,7 +204,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
 }
 
 // =========================================================================
-// 2. TABLET SHELL (768px - 1199px) â€” Dedicated Compact Icon-Rail + Topbar
+// 2. TABLET SHELL (768px - 1199px) — Dedicated Compact Icon-Rail + Topbar
 // =========================================================================
 function TabletShell({ children }: { children: ReactNode }) {
   const { session, view, setView, dark, toggleDark, loadBootstrap } = useApp();
@@ -270,7 +270,7 @@ function TabletShell({ children }: { children: ReactNode }) {
 }
 
 // =========================================================================
-// 3. MOBILE SHELL (< 768px) â€” Dedicated Mobile App Layout + Bottom Nav Bar
+// 3. MOBILE SHELL (< 768px) — Dedicated Mobile App Layout + Bottom Nav Bar
 // =========================================================================
 function MobileShell({ children }: { children: ReactNode }) {
   const { session, view, setView, dark, toggleDark, loadBootstrap } = useApp();

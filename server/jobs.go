@@ -88,7 +88,7 @@ func jobSweepOffline(ctx context.Context, s *AppState) error {
 			deliv := notifyDeviceEvent(ctx, s, d.id, EVOffline, "tidak ada data > 15 menit").Delivered
 			_, _ = s.Pool.Exec(ctx,
 				"INSERT INTO alerts (id, device_id, type, severity, message, delivered) VALUES ($1,$2,'device_offline','critical',$3,$4)",
-				genID(), d.id, "Gateway offline â€” tidak ada data lebih dari 15 menit.", deliv)
+				genID(), d.id, "Gateway offline — tidak ada data lebih dari 15 menit.", deliv)
 		}
 	}
 	return nil

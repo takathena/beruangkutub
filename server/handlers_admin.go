@@ -243,7 +243,7 @@ func admOnboardHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj) (*R
 		return nil, errDB(err)
 	}
 	_, _ = s.Pool.Exec(ctx, "INSERT INTO device_settings (device_id, values) VALUES ($1, '{}')", deviceID)
-	admAlert(ctx, s, deviceID, "info", "info", fmt.Sprintf("Perangkat \"%s\" ditambahkan â€” siap diprovisioning ke ESP32.", name))
+	admAlert(ctx, s, deviceID, "info", "info", fmt.Sprintf("Perangkat \"%s\" ditambahkan — siap diprovisioning ke ESP32.", name))
 	expDesc := "tanpa batas"
 	if expiresAt != nil {
 		expDesc = fmt.Sprintf("sampai %s", expiresAt.Format("2006-01-02"))
@@ -279,7 +279,7 @@ func admExtendDeviceHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj
 		"UPDATE devices SET expires_at = $2, is_disabled = false WHERE id = $1", deviceID, newExp); err != nil {
 		return nil, errDB(err)
 	}
-	admAlert(ctx, s, deviceID, "info", "info", fmt.Sprintf("Masa aktif diperpanjang +%d hari â€” sampai %s.", days, newExp.Format("2006-01-02")))
+	admAlert(ctx, s, deviceID, "info", "info", fmt.Sprintf("Masa aktif diperpanjang +%d hari — sampai %s.", days, newExp.Format("2006-01-02")))
 	oldStr := "-"
 	if dev.ExpiresAt != nil {
 		oldStr = dev.ExpiresAt.Format("2006-01-02")

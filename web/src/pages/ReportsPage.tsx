@@ -164,7 +164,7 @@ export function ReportsPage() {
             <div className="pb-card p-4"><div className="text-[11px] uppercase text-muted-foreground">Total PV</div><div className="stat-num mt-1 text-xl font-bold text-solar">{fmtKwh2(rep.summary.pvKwh)} kWh</div></div>
             <div className="pb-card p-4"><div className="text-[11px] uppercase text-muted-foreground">Total Beban</div><div className="stat-num mt-1 text-xl font-bold text-battery">{fmtKwh2(rep.summary.loadKwh)} kWh</div></div>
             <div className="pb-card p-4"><div className="text-[11px] uppercase text-muted-foreground">Impor PLN</div><div className="stat-num mt-1 text-xl font-bold text-energy">{fmtKwh2(rep.summary.gridImportKwh)} kWh</div></div>
-            <div className="pb-card p-4"><div className="text-[11px] uppercase text-muted-foreground">Total Hemat</div><div className="stat-num mt-1 text-xl font-bold text-emerald-400">{fmtKwh2(rep.summary.hematKwh)} kWh</div><div className="text-[11px] text-muted-foreground">â‰ˆ {fmtRp(rep.summary.hematRp)}</div></div>
+            <div className="pb-card p-4"><div className="text-[11px] uppercase text-muted-foreground">Total Hemat</div><div className="stat-num mt-1 text-xl font-bold text-emerald-400">{fmtKwh2(rep.summary.hematKwh)} kWh</div><div className="text-[11px] text-muted-foreground">≈ {fmtRp(rep.summary.hematRp)}</div></div>
           </div>
 
           <div className="pb-card p-4">

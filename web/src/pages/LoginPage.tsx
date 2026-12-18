@@ -101,7 +101,7 @@ export function LoginPage() {
                   'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:opacity-95 disabled:opacity-50',
                 )}
               >
-                {busy ? 'Memeriksaâ€¦' : (<>Masuk <ArrowRight className="h-4 w-4" /></>)}
+                {busy ? 'Memeriksa…' : (<>Masuk <ArrowRight className="h-4 w-4" /></>)}
               </button>
             </form>
 

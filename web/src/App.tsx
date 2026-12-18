@@ -26,18 +26,20 @@ function InnerApp() {
   const { session, authChecked, view, setView } = useApp();
   const viewport = useViewportMode();
 
+  // Sync URL hash -> state only on initial load & browser hashchange
   useEffect(() => {
     const syncFromHash = () => {
       const h = window.location.hash.replace(/^#\/?/, "") as NavView;
-      if (VALID_VIEWS.includes(h) && h !== view) {
+      if (VALID_VIEWS.includes(h)) {
         setView(h);
       }
     };
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
-  }, [setView, view]);
+  }, [setView]);
 
+  // Keep URL hash synced to selected view
   useEffect(() => {
     if (window.location.hash !== `#${view}`) {
       window.history.replaceState(null, "", `#${view}`);

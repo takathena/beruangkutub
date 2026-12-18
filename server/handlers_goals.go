@@ -1,4 +1,4 @@
-// GET /api/goals, GET /api/goals/year, POST /api/goals â€” khusus Streak & Kalender Streak (tanpa badge).
+// GET /api/goals, GET /api/goals/year, POST /api/goals — khusus Streak & Kalender Streak (tanpa badge).
 package main
 
 import (

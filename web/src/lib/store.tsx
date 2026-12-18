@@ -75,6 +75,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           localStorage.setItem('bk-device-id', pick);
           return pick;
         });
+      } else {
+        setSelectedDeviceIdState('');
+        localStorage.removeItem('bk-device-id');
       }
     } catch {
       setSession(null);
