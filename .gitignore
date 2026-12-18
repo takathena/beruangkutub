@@ -4,3 +4,6 @@ web/dist/
 server/beruangkutub-server
 *.log
 .env
+
+__pycache__/
+*.pyc
