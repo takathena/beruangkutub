@@ -62,7 +62,7 @@ export interface SwipeActionsProps extends Omit<React.HTMLAttributes<HTMLDivElem
   children: React.ReactNode;
 }
 
-const CELL = 76;
+const CELL = 108;
 const NONE: SwipeAction[] = [];
 const TONES: Record<SwipeTone, string> = {
   neutral: 'bg-muted text-foreground shadow-[inset_1px_0_0_var(--border),inset_-1px_0_0_var(--border)]',
@@ -167,7 +167,7 @@ export function SwipeActions({ label, leading = NONE, trailing = NONE, meta, ent
         className={`absolute inset-y-0 left-0 w-full cursor-pointer will-change-transform ${TONES[action.tone ?? 'neutral']}`}
         style={OFF[side]}
       >
-        <span ref={(el) => row.attachFace(side, i, el)} className="absolute left-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 whitespace-nowrap text-[11px] font-medium will-change-transform [&_svg]:size-[18px] [&_svg]:stroke-[1.75]" style={HIDDEN}>
+        <span ref={(el) => row.attachFace(side, i, el)} className="absolute left-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5 whitespace-nowrap px-3.5 text-[11px] font-medium will-change-transform [&_svg]:size-[18px] [&_svg]:stroke-[1.75]" style={HIDDEN}>
           {action.icon}
           {action.label}
         </span>

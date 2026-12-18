@@ -23,6 +23,7 @@ import { ActionButton } from "@/components/hairline/action-button";
 import { LiquidTabs } from "@/components/hairline/liquid-tabs";
 import type { ViewportMode } from "@/hooks/useViewportMode";
 import { RegionCascadePicker } from "@/components/RegionCascadePicker";
+import { ProfileUploader } from "@/components/ProfileUploader";
 import { UiSelect } from "@/components/UiSelect";
 
 interface AdminCounts {
@@ -781,20 +782,47 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
 
       {/* TAB PROFIL */}
       {tab === "profil" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {profileRows.map((p) => (
-            <div key={p.key} className="pb-card p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[13.5px] font-semibold">{p.model}</div>
-                <span className="px-2 py-0.5 rounded-full text-[10.5px] bg-[var(--secondary)]">{p.vendor}</span>
+        <div className="space-y-4">
+          <ProfileUploader
+            onSaved={async () => {
+              await Promise.all([refreshProfiles(), loadBootstrap()]);
+            }}
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {profileRows.map((p) => (
+              <div key={p.key} className="pb-card p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[13.5px] font-semibold">{p.model}</div>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] bg-[var(--secondary)]">{p.vendor}</span>
+                </div>
+                <p className="text-[11.5px] text-[var(--muted-foreground)]">{p.description}</p>
+                <div className="text-[11px] text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                  <span>Key: <code className="font-mono">{p.key}</code></span>
+                  <div className="flex items-center gap-2">
+                    <span>{p.deviceCount} perangkat · {p.baudrate} bps</span>
+                    {p.deviceCount === 0 && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Hapus profil "${p.model}"?`)) return;
+                          try {
+                            await apiPost("/api/admin", { action: "profile-delete", key: p.key });
+                            toast.success("Profil dihapus.");
+                            await Promise.all([refreshProfiles(), loadBootstrap()]);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Gagal menghapus profil.");
+                          }
+                        }}
+                        className="text-red-500 hover:underline text-[11px]"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
-              <p className="text-[11.5px] text-[var(--muted-foreground)]">{p.description}</p>
-              <div className="text-[11px] text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)] flex justify-between">
-                <span>Key: <code className="font-mono">{p.key}</code></span>
-                <span>{p.deviceCount} perangkat · {p.baudrate} bps</span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 

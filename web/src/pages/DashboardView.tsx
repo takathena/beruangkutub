@@ -377,7 +377,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       </div>
 
       <div className="my-2">
-        <ActivityRings goals={ringGoals} days={ringDays} locales="id-ID" />
+        <ActivityRings goals={ringGoals} days={ringDays} locales="id-ID" borderless />
       </div>
 
       <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 text-center">

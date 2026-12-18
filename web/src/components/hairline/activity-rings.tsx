@@ -53,6 +53,7 @@ export interface ActivityRingsProps extends Omit<React.HTMLAttributes<HTMLDivEle
   defaultValue?: string;
   onValueChange?: (key: string) => void;
   locales?: string | string[];
+  borderless?: boolean;
 }
 
 const EASE = "cubic-bezier(0.16,1,0.3,1)";
@@ -126,7 +127,7 @@ function Ring({ geo, i, share, color, dim, reduced, delay = 0, tip = true }: { g
   );
 }
 
-export function ActivityRings({ goals: allGoals, days, value, defaultValue, onValueChange, locales, className = "", ...props }: ActivityRingsProps) {
+export function ActivityRings({ goals: allGoals, days, value, defaultValue, onValueChange, locales, borderless = false, className = "", ...props }: ActivityRingsProps) {
   const reduced = useReducedMotion();
   const goals = allGoals.slice(0, 3);
   const lastDay = Math.max(0, days.reduce((last, d, i) => (d.values.some((v) => v !== null) ? i : last), 0));
@@ -167,8 +168,8 @@ export function ActivityRings({ goals: allGoals, days, value, defaultValue, onVa
   const fmt = (n: number, g: RingGoal) => new Intl.NumberFormat(locales, g.format).format(n);
 
   return (
-    <div ref={rootRef} className={`@container w-full rounded-[22px] bg-background shadow-[0_0_0_1px_var(--border)] ${className}`} {...props}>
-      <div className="p-4 @md:p-5">
+    <div ref={rootRef} className={borderless ? `@container w-full bg-transparent ${className}` : `@container w-full rounded-[22px] bg-background shadow-[0_0_0_1px_var(--border)] ${className}`} {...props}>
+      <div className={borderless ? "pt-1" : "p-4 @md:p-5"}>
         <p className="text-[12px] text-muted-foreground @md:text-[13px]">
           <TextMorph>{day?.title ?? day?.label ?? ""}</TextMorph>
         </p>

@@ -16,10 +16,11 @@ function Comet({ path, dur }: { path: string; dur: number }) {
     <>
       {COMET_R.map((r, i) => {
         const peak = 1 - i * 0.09;
+        const beginS = `${(i * dur * 0.045).toFixed(3)}s`;
         return (
-          <circle key={i} r={r} fill={FLOW_PALETTE[i % FLOW_PALETTE.length]} filter="url(#flowGlow)">
-            <animateMotion dur={`${dur}s`} begin={`${(i * dur * 0.045).toFixed(3)}s`} repeatCount="indefinite" rotate="auto" path={path} />
-            <animate attributeName="opacity" values={`${peak};${(peak * 0.35).toFixed(2)};${peak}`} dur="0.8s" begin={`${(i * 0.13).toFixed(2)}s`} repeatCount="indefinite" />
+          <circle key={i} cx={-200} cy={-200} r={r} opacity={0} fill={FLOW_PALETTE[i % FLOW_PALETTE.length]} filter="url(#flowGlow)">
+            <animateMotion dur={`${dur}s`} begin={beginS} repeatCount="indefinite" rotate="auto" path={path} />
+            <animate attributeName="opacity" values={`${peak};${(peak * 0.35).toFixed(2)};${peak}`} dur="0.8s" begin={beginS} repeatCount="indefinite" />
           </circle>
         );
       })}
