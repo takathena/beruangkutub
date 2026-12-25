@@ -1,0 +1,929 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BatteryCharging, RefreshCw, AlertTriangle, CheckCircle2, Edit3, Repeat,
+  Download, Send, Activity, Thermometer, ShieldAlert, HeartPulse,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  apiGet, apiPatch, apiPost, cn, fmtDateTime, timeAgo,
+  type BatteryAlarmEvent, type BatteryGatewaySummary, type BatteryHealthData, type BatteryModuleRow,
+} from '@/lib/api';
+import { useApp } from '@/lib/store';
+
+interface GatewayDashboardRes {
+  gateway: {
+    id: string;
+    name: string;
+    profileKey: string;
+    expectedModules: number;
+    lastFound: number[];
+    scanStable: boolean;
+    calibrated: boolean;
+    currentSign: number;
+    signSamples: number;
+    lastSeenAt: string | null;
+    parent: { id: string; name: string; status: string } | null;
+  };
+  summary: {
+    moduleCount: number;
+    onlineCount: number;
+    packV: number;
+    totalCurrentA: number;
+    totalPowerW: number;
+    avgSoc: number;
+    avgSoh: number;
+  };
+  modules: BatteryModuleRow[];
+  daily: Array<{ day: string; dischargeKwh: number; chargeKwhEst: number; socMin: number; socMax: number }>;
+}
+
+interface ModuleReportRow {
+  moduleId: string;
+  addr: number;
+  label: string;
+  socMin: number;
+  socMax: number;
+  cycles: number;
+  dischargeKwh: number;
+  chargeKwhEst: number;
+  alarmCount: number;
+  daysActive: number;
+}
+
+const STATUS_STYLE: Record<BatteryModuleRow['healthStatus'], string> = {
+  normal: 'border-emerald-500/35 bg-emerald-500/5',
+  warning: 'border-amber-500/45 bg-amber-500/10',
+  critical: 'border-rose-500/50 bg-rose-500/10',
+  offline: 'border-border/60 bg-muted/30 opacity-75',
+};
+
+const GRADE_STYLE: Record<string, string> = {
+  baik: 'border-emerald-500/50 text-emerald-400 bg-emerald-500/10',
+  perlu_perhatian: 'border-amber-500/50 text-amber-400 bg-amber-500/10',
+  kritis: 'border-rose-500/50 text-rose-400 bg-rose-500/10',
+};
+
+export function BatteryPage() {
+  const { session } = useApp();
+  const isAdmin = session?.role === 'admin';
+
+  const [gateways, setGateways] = useState<BatteryGatewaySummary[]>([]);
+  const [selectedGwId, setSelectedGwId] = useState<string>('');
+  const [dash, setDash] = useState<GatewayDashboardRes | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<'modules' | 'energy' | 'alarms'>('modules');
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+
+  // History state
+  const [histMetric, setHistMetric] = useState<string>('soc');
+  const [histRange, setHistRange] = useState<string>('24h');
+  const [histPoints, setHistPoints] = useState<Array<{ ts: string; v: number }>>([]);
+  const [histReplacements, setHistReplacements] = useState<Array<{ ts: string; reason: string | null }>>([]);
+
+  // Health state
+  const [healthData, setHealthData] = useState<BatteryHealthData | null>(null);
+
+  // Edit / Replace module modal state
+  const [editMod, setEditMod] = useState<{ id: string; label: string; capacityAh: string } | null>(null);
+  const [replaceMod, setReplaceMod] = useState<{ id: string; label: string; reason: string; serial: string } | null>(null);
+
+  // Alarms state
+  const [alarms, setAlarms] = useState<BatteryAlarmEvent[]>([]);
+  const [alarmStatus, setAlarmStatus] = useState<'all' | 'active' | 'cleared'>('all');
+  const [alarmModuleFilter, setAlarmModuleFilter] = useState<string>('');
+
+  // Monthly report state
+  const [reportMonth, setReportMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
+  const [reportMods, setReportMods] = useState<ModuleReportRow[]>([]);
+
+  const loadGateways = useCallback(async () => {
+    try {
+      const res = await apiGet<{ gateways: BatteryGatewaySummary[] }>('/api/battery/gateways');
+      const gws = res.gateways ?? [];
+      setGateways(gws);
+      setSelectedGwId((prev) => (prev && gws.some((g) => g.id === prev) ? prev : gws[0]?.id ?? ''));
+    } catch {
+      setGateways([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadDashboard = useCallback(async (gwId: string) => {
+    if (!gwId) return;
+    try {
+      const res = await apiGet<GatewayDashboardRes>(`/api/battery/dashboard?deviceId=${encodeURIComponent(gwId)}`);
+      setDash(res);
+    } catch {
+      // ignore transient poll errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadGateways();
+  }, [loadGateways]);
+
+  useEffect(() => {
+    if (!selectedGwId) return;
+    void loadDashboard(selectedGwId);
+    const iv = window.setInterval(() => void loadDashboard(selectedGwId), 5000);
+    return () => window.clearInterval(iv);
+  }, [selectedGwId, loadDashboard]);
+
+  const selectedModule = useMemo(
+    () => dash?.modules.find((m) => m.id === selectedModuleId) ?? null,
+    [dash, selectedModuleId],
+  );
+
+  useEffect(() => {
+    if (!selectedModuleId) return;
+    apiGet<{ points: Array<{ ts: string; v: number }>; replacements: Array<{ ts: string; reason: string | null }> }>(
+      `/api/battery/modules/${selectedModuleId}/history?metric=${histMetric}&range=${histRange}`,
+    )
+      .then((r) => {
+        setHistPoints(r.points ?? []);
+        setHistReplacements(r.replacements ?? []);
+      })
+      .catch(() => {});
+  }, [selectedModuleId, histMetric, histRange]);
+
+  useEffect(() => {
+    if (!selectedModuleId) {
+      setHealthData(null);
+      return;
+    }
+    apiGet<BatteryHealthData>(`/api/battery/modules/${selectedModuleId}/health`)
+      .then(setHealthData)
+      .catch(() => setHealthData(null));
+  }, [selectedModuleId]);
+
+  useEffect(() => {
+    if (tab !== 'alarms' || !selectedGwId) return;
+    const params = new URLSearchParams({ deviceId: selectedGwId });
+    if (alarmStatus !== 'all') params.set('status', alarmStatus);
+    if (alarmModuleFilter) params.set('moduleId', alarmModuleFilter);
+    apiGet<{ alarms: BatteryAlarmEvent[] }>(`/api/battery/alarms?${params.toString()}`)
+      .then((r) => setAlarms(r.alarms ?? []))
+      .catch(() => {});
+  }, [tab, selectedGwId, alarmStatus, alarmModuleFilter]);
+
+  useEffect(() => {
+    if (tab !== 'energy' || !selectedGwId) return;
+    apiGet<{ modules: ModuleReportRow[] }>(
+      `/api/battery/reports?deviceId=${encodeURIComponent(selectedGwId)}&month=${encodeURIComponent(reportMonth)}`,
+    )
+      .then((r) => setReportMods(r.modules ?? []))
+      .catch(() => {});
+  }, [tab, selectedGwId, reportMonth]);
+
+  const handleRecalibrate = async () => {
+    if (!selectedGwId) return;
+    try {
+      await apiPost(`/api/battery/gateways/${selectedGwId}/recalibrate`);
+      toast.success('Kalibrasi arus direset. Menunggu sampel baru.');
+      void loadDashboard(selectedGwId);
+    } catch {
+      toast.error('Gagal mereset kalibrasi');
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editMod) return;
+    try {
+      await apiPatch(`/api/battery/modules/${editMod.id}`, {
+        label: editMod.label,
+        capacityAh: Number(editMod.capacityAh) || 100,
+      });
+      toast.success('Label & kapasitas modul diperbarui');
+      setEditMod(null);
+      void loadDashboard(selectedGwId);
+    } catch {
+      toast.error('Gagal memperbarui modul');
+    }
+  };
+
+  const handleReplace = async () => {
+    if (!replaceMod) return;
+    try {
+      await apiPost(`/api/battery/modules/${replaceMod.id}/replace`, {
+        reason: replaceMod.reason || 'diganti',
+        serial: replaceMod.serial || undefined,
+      });
+      toast.success('Penggantian modul dicatat. Riwayat baru dimulai.');
+      setReplaceMod(null);
+      setSelectedModuleId(null);
+      void loadDashboard(selectedGwId);
+    } catch {
+      toast.error('Gagal mencatat penggantian modul');
+    }
+  };
+
+  const handleSendReport = async () => {
+    if (!selectedGwId) return;
+    try {
+      await apiPost('/api/battery/report/send', { deviceId: selectedGwId, month: reportMonth });
+      toast.success('Laporan bulanan dikirim ke Telegram');
+    } catch {
+      toast.error('Gagal mengirim laporan');
+    }
+  };
+
+  if (loading) {
+    return <div className="p-6 text-sm text-muted-foreground">Memuat data baterai...</div>;
+  }
+
+  if (gateways.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-card/60 p-8 text-center">
+        <BatteryCharging className="mx-auto h-10 w-10 text-muted-foreground/60" />
+        <h2 className="mt-3 text-base font-semibold">Belum Ada Gateway Baterai</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Tambahkan gateway baterai ZTE ZXESM R311 melalui menu Admin untuk mulai memantau modul baterai.
+        </p>
+      </div>
+    );
+  }
+
+  const gw = dash?.gateway;
+  const sum = dash?.summary;
+  const staleOver60s = gw?.lastSeenAt ? (Date.now() - new Date(gw.lastSeenAt).getTime()) > 60_000 : true;
+
+  return (
+    <div className="space-y-4">
+      {/* Header + Gateway Picker */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight flex items-center gap-2">
+            <BatteryCharging className="h-5 w-5 text-emerald-400" />
+            Monitoring Baterai
+          </h1>
+          {gw && (
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>{gw.name}</span>
+              <span>•</span>
+              <span>
+                Modul: {sum?.onlineCount ?? 0}/{gw.expectedModules || sum?.moduleCount || 0} online
+              </span>
+              {gw.parent && (
+                <>
+                  <span>•</span>
+                  <span>Induk: {gw.parent.name}</span>
+                </>
+              )}
+              {staleOver60s && gw.lastSeenAt && (
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-400">
+                  Terakhir terlihat: {timeAgo(gw.lastSeenAt)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {gateways.length > 1 && (
+            <select
+              value={selectedGwId}
+              onChange={(e) => {
+                setSelectedGwId(e.target.value);
+                setSelectedModuleId(null);
+              }}
+              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold"
+            >
+              {gateways.map((g) => (
+                <option key={g.id} value={g.id}>{g.name}</option>
+              ))}
+            </select>
+          )}
+          {isAdmin && gw && (
+            <button
+              type="button"
+              onClick={() => void handleRecalibrate()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold hover:bg-muted"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Kalibrasi Ulang Arus
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Summary KPIs */}
+      {sum && gw && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
+            <div className="text-[11px] text-muted-foreground">Tegangan Pack</div>
+            <div className="mt-1 text-lg font-bold">{sum.packV.toFixed(2)} V</div>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
+            <div className="text-[11px] text-muted-foreground">
+              Arus Total {!gw.calibrated && <span className="text-amber-400">(belum dikalibrasi)</span>}
+            </div>
+            <div className="mt-1 text-lg font-bold">{sum.totalCurrentA.toFixed(2)} A</div>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
+            <div className="text-[11px] text-muted-foreground">Daya Pack</div>
+            <div className="mt-1 text-lg font-bold">{Math.round(sum.totalPowerW)} W</div>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
+            <div className="text-[11px] text-muted-foreground">SOC Rata-rata</div>
+            <div className="mt-1 text-lg font-bold text-emerald-400">{sum.avgSoc.toFixed(1)}%</div>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
+            <div className="text-[11px] text-muted-foreground">SOH Rata-rata</div>
+            <div className="mt-1 text-lg font-bold">{sum.avgSoh.toFixed(1)}%</div>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
+            <div className="text-[11px] text-muted-foreground">Modul Online</div>
+            <div className="mt-1 text-lg font-bold">
+              {sum.onlineCount} / {gw.expectedModules || sum.moduleCount}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex items-center gap-2 border-b border-border/70 pb-2">
+        {[
+          { key: 'modules', label: 'Modul & Detail Sel' },
+          { key: 'energy', label: 'Energi Harian & Laporan' },
+          { key: 'alarms', label: 'Log Alarm' },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key as typeof tab)}
+            className={cn(
+              'rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors',
+              tab === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted',
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: MODULES */}
+      {tab === 'modules' && dash && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {dash.modules.map((m) => (
+              <div
+                key={m.id}
+                onClick={() => setSelectedModuleId(m.id)}
+                className={cn(
+                  'cursor-pointer rounded-2xl border p-4 transition-all hover:shadow-md',
+                  STATUS_STYLE[m.healthStatus],
+                  selectedModuleId === m.id && 'ring-2 ring-primary',
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-bold">{m.label}</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Alamat {m.addr} • {m.capacityAh} Ah • {m.online ? (m.statusText ?? 'online') : 'offline'}
+                    </div>
+                  </div>
+                  {m.healthScore !== null && (
+                    <div
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold',
+                        GRADE_STYLE[m.healthGrade ?? 'baik'],
+                      )}
+                      title={`Health Score: ${m.healthScore}`}
+                    >
+                      {m.healthScore}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <div className="text-[10px] text-muted-foreground">SOC</div>
+                    <div className="font-bold">{m.soc !== null ? `${m.soc}%` : '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground">Tegangan</div>
+                    <div className="font-bold">{m.packV !== null ? `${m.packV.toFixed(2)} V` : '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground">Arus</div>
+                    <div className="font-bold">
+                      {m.currentSignedA !== null
+                        ? `${m.currentSignedA.toFixed(1)} A`
+                        : m.currentA !== null
+                        ? `${m.currentA.toFixed(1)} A`
+                        : '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground">Selisih Sel</div>
+                    <div className="font-bold">{m.cellDiffMv !== null ? `${Math.round(m.cellDiffMv)} mV` : '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground">Suhu Maks</div>
+                    <div className="font-bold">{m.tempMaxC !== null ? `${m.tempMaxC.toFixed(1)}°C` : '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-muted-foreground">Siklus</div>
+                    <div className="font-bold">{m.cycles ?? '-'}</div>
+                  </div>
+                </div>
+
+                {m.alarms.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1">
+                    {m.alarms.slice(0, 3).map((a) => (
+                      <span
+                        key={a.code}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold',
+                          a.severity === 'critical'
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : 'bg-amber-500/20 text-amber-300',
+                        )}
+                      >
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        {a.name}
+                      </span>
+                    ))}
+                    {m.alarms.length > 3 && (
+                      <span className="text-[10px] text-muted-foreground">+{m.alarms.length - 3}</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Selected Module Detail */}
+          {selectedModule && (
+            <div className="rounded-2xl border border-border/80 bg-card/80 p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div>
+                  <h2 className="text-base font-bold">{selectedModule.label} (Alamat {selectedModule.addr})</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Kapasitas {selectedModule.capacityAh} Ah • SOH {selectedModule.soh ?? '-'}% • Siklus {selectedModule.cycles ?? '-'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditMod({
+                        id: selectedModule.id,
+                        label: selectedModule.label,
+                        capacityAh: String(selectedModule.capacityAh),
+                      })
+                    }
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold hover:bg-muted"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" /> Edit Label/Ah
+                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReplaceMod({
+                          id: selectedModule.id,
+                          label: selectedModule.label,
+                          reason: 'rusak',
+                          serial: '',
+                        })
+                      }
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
+                    >
+                      <Repeat className="h-3.5 w-3.5" /> Ganti Modul
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 15 Cell Voltages Bar Chart */}
+              <div>
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold">Tegangan 15 Sel (mV)</span>
+                  <span className="text-muted-foreground">
+                    Min: {selectedModule.cellMinMv ?? '-'} mV • Max: {selectedModule.cellMaxMv ?? '-'} mV • Selisih: {selectedModule.cellDiffMv ?? '-'} mV
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-2 sm:grid-cols-15">
+                  {(selectedModule.cellsMv ?? []).map((mv, idx) => {
+                    const pct = Math.max(5, Math.min(100, ((mv - 2800) / (3650 - 2800)) * 100));
+                    const isMin = selectedModule.cellMinMv === mv;
+                    const isMax = selectedModule.cellMaxMv === mv;
+                    return (
+                      <div key={idx} className="flex flex-col items-center rounded-lg border border-border/50 bg-background/50 p-1.5">
+                        <div className="text-[9px] text-muted-foreground">C{idx + 1}</div>
+                        <div className="my-1 flex h-14 w-3 items-end rounded bg-muted overflow-hidden">
+                          <div
+                            className={cn(
+                              'w-full rounded-t',
+                              isMin ? 'bg-amber-400' : isMax ? 'bg-cyan-400' : 'bg-emerald-400',
+                            )}
+                            style={{ height: `${pct}%` }}
+                          />
+                        </div>
+                        <div className="text-[10px] font-semibold">{mv}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Temperatures + Active Alarms */}
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-border/60 bg-background/40 p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold">
+                    <Thermometer className="h-4 w-4 text-orange-400" /> Suhu Sel & Lingkungan
+                  </div>
+                  <div className="grid grid-cols-5 gap-2 text-center text-xs">
+                    {(selectedModule.tempsC ?? []).map((t, i) => (
+                      <div key={i} className="rounded-lg bg-muted/40 p-2">
+                        <div className="text-[10px] text-muted-foreground">T{i + 1}</div>
+                        <div className="font-bold">{t.toFixed(1)}°C</div>
+                      </div>
+                    ))}
+                    <div className="rounded-lg bg-muted/40 p-2">
+                      <div className="text-[10px] text-muted-foreground">Env</div>
+                      <div className="font-bold">{selectedModule.envTempC?.toFixed(1) ?? '-'}°C</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/60 bg-background/40 p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold">
+                    <ShieldAlert className="h-4 w-4 text-rose-400" /> Alarm Aktif
+                  </div>
+                  {selectedModule.alarms.length === 0 ? (
+                    <div className="flex items-center gap-1.5 text-xs text-emerald-400">
+                      <CheckCircle2 className="h-4 w-4" /> Tidak ada alarm aktif
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedModule.alarms.map((a) => (
+                        <span
+                          key={a.code}
+                          className={cn(
+                            'rounded-lg px-2 py-1 text-xs font-medium',
+                            a.severity === 'critical' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300',
+                          )}
+                        >
+                          [{a.code}] {a.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* History & Trends (A6) */}
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold">
+                    <Activity className="h-4 w-4 text-cyan-400" /> Riwayat & Grafik Modul
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={histMetric}
+                      onChange={(e) => setHistMetric(e.target.value)}
+                      className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
+                    >
+                      <option value="soc">SOC (%)</option>
+                      <option value="voltage">Tegangan (V)</option>
+                      <option value="current">Arus (A)</option>
+                      <option value="power">Daya (W)</option>
+                      <option value="cell_diff">Selisih Sel (mV)</option>
+                      <option value="temp">Suhu Maks (°C)</option>
+                    </select>
+                    <select
+                      value={histRange}
+                      onChange={(e) => setHistRange(e.target.value)}
+                      className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
+                    >
+                      <option value="24h">24 Jam</option>
+                      <option value="7d">7 Hari</option>
+                      <option value="30d">30 Hari</option>
+                    </select>
+                  </div>
+                </div>
+                {histReplacements.length > 0 && (
+                  <div className="text-[11px] text-amber-400">
+                    Catatan penggantian modul: {histReplacements.map((r) => `${fmtDateTime(r.ts)} (${r.reason ?? 'diganti'})`).join(', ')}
+                  </div>
+                )}
+                {histPoints.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground">Belum ada data sampel untuk rentang ini.</div>
+                ) : (
+                  <div className="flex h-28 items-end gap-0.5 overflow-x-auto pt-2">
+                    {(() => {
+                      const slice = histPoints.slice(-60);
+                      const vals = slice.map((p) => p.v);
+                      const min = Math.min(...vals);
+                      const max = Math.max(...vals);
+                      const span = max - min || 1;
+                      return slice.map((p, i) => {
+                        const h = Math.max(8, ((p.v - min) / span) * 100);
+                        return (
+                          <div
+                            key={i}
+                            className="flex-1 min-w-[4px] rounded-t bg-cyan-400/75 hover:bg-cyan-300"
+                            style={{ height: `${h}%` }}
+                            title={`${fmtDateTime(p.ts)}: ${p.v}`}
+                          />
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {/* Phase 3: Health Score & EOL Prediction (A14) */}
+              {healthData && (
+                <div className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
+                      <HeartPulse className="h-4 w-4 text-emerald-400" />
+                      Health Score (Fase 3)
+                    </div>
+                    <span
+                      className={cn(
+                        'rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase',
+                        GRADE_STYLE[healthData.health.grade],
+                      )}
+                    >
+                      {healthData.health.score} / 100 — {healthData.health.grade.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-5 text-xs">
+                    {[
+                      { label: 'Kapasitas (40%)', v: healthData.health.components.capacity },
+                      { label: 'Keseimbangan (20%)', v: healthData.health.components.balance },
+                      { label: 'Beban Suhu (15%)', v: healthData.health.components.temperature },
+                      { label: 'Beban Siklus (15%)', v: healthData.health.components.cycles },
+                      { label: 'Proteksi (10%)', v: healthData.health.components.protection },
+                    ].map((c) => (
+                      <div key={c.label} className="rounded-lg border border-border/50 bg-card/50 p-2.5">
+                        <div className="text-[10px] text-muted-foreground">{c.label}</div>
+                        <div className="mt-1 font-bold">{c.v.toFixed(0)} / 100</div>
+                        <div className="mt-1.5 h-1.5 w-full rounded bg-muted overflow-hidden">
+                          <div className="h-full bg-emerald-400" style={{ width: `${c.v}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-xs">
+                    <div>
+                      <span className="text-muted-foreground">Perkiraan Akhir Umur (SOH 80%): </span>
+                      <span className="font-semibold">
+                        {healthData.health.eolDate
+                          ? healthData.health.eolDate
+                          : 'stabil, belum cukup tren'}
+                      </span>
+                      <span className="ml-2 text-muted-foreground">
+                        (Kepercayaan: <strong>{healthData.health.confidence}</strong>, {healthData.health.daysOfData} hari data)
+                      </span>
+                    </div>
+                    <div className="text-[11px] italic text-muted-foreground">{healthData.disclaimer}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: ENERGY & MONTHLY REPORTS (A9 + A12) */}
+      {tab === 'energy' && dash && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
+            <h3 className="text-sm font-bold mb-3">Ringkasan Energi Harian (14 Hari Terakhir)</h3>
+            {dash.daily.length === 0 ? (
+              <div className="text-xs text-muted-foreground">Belum ada data energi harian.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-border/60 text-left text-muted-foreground">
+                      <th className="py-2 pr-3">Tanggal</th>
+                      <th className="py-2 pr-3">Discharge (kWh)</th>
+                      <th className="py-2 pr-3">Charge (perkiraan)</th>
+                      <th className="py-2 pr-3">SOC Min–Max</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dash.daily.map((d) => (
+                      <tr key={d.day} className="border-b border-border/40">
+                        <td className="py-2 pr-3 font-medium">{d.day}</td>
+                        <td className="py-2 pr-3">{d.dischargeKwh.toFixed(2)} kWh</td>
+                        <td className="py-2 pr-3">
+                          {dash.gateway.calibrated ? `${d.chargeKwhEst.toFixed(2)} kWh (perkiraan)` : 'belum tersedia'}
+                        </td>
+                        <td className="py-2 pr-3">{d.socMin.toFixed(0)}% – {d.socMax.toFixed(0)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold">Laporan Bulanan Baterai</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="month"
+                  value={reportMonth}
+                  onChange={(e) => setReportMonth(e.target.value)}
+                  className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs"
+                />
+                <a
+                  href={`/api/battery/export?deviceId=${encodeURIComponent(selectedGwId)}&month=${encodeURIComponent(reportMonth)}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted"
+                >
+                  <Download className="h-3.5 w-3.5" /> Ekspor CSV
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleSendReport()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
+                >
+                  <Send className="h-3.5 w-3.5" /> Kirim Telegram
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border/60 text-left text-muted-foreground">
+                    <th className="py-2 pr-3">Modul</th>
+                    <th className="py-2 pr-3">SOC Min/Max</th>
+                    <th className="py-2 pr-3">Siklus</th>
+                    <th className="py-2 pr-3">Discharge</th>
+                    <th className="py-2 pr-3">Charge (perkiraan)</th>
+                    <th className="py-2 pr-3">Alarm</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportMods.map((r) => (
+                    <tr key={r.moduleId} className="border-b border-border/40">
+                      <td className="py-2 pr-3 font-medium">{r.label} (Addr {r.addr})</td>
+                      <td className="py-2 pr-3">{r.socMin.toFixed(0)}% – {r.socMax.toFixed(0)}%</td>
+                      <td className="py-2 pr-3">{r.cycles}</td>
+                      <td className="py-2 pr-3">{r.dischargeKwh.toFixed(2)} kWh</td>
+                      <td className="py-2 pr-3">{dash.gateway.calibrated ? `${r.chargeKwhEst.toFixed(2)} kWh` : 'belum tersedia'}</td>
+                      <td className="py-2 pr-3">{r.alarmCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: ALARM LOG (A7) */}
+      {tab === 'alarms' && dash && (
+        <div className="rounded-2xl border border-border/70 bg-card/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">Log Alarm Baterai</h3>
+            <div className="flex items-center gap-2">
+              <select
+                value={alarmModuleFilter}
+                onChange={(e) => setAlarmModuleFilter(e.target.value)}
+                className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+              >
+                <option value="">Semua Modul</option>
+                {dash.modules.map((m) => (
+                  <option key={m.id} value={m.id}>{m.label} (Addr {m.addr})</option>
+                ))}
+              </select>
+              <select
+                value={alarmStatus}
+                onChange={(e) => setAlarmStatus(e.target.value as typeof alarmStatus)}
+                className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+              >
+                <option value="all">Semua Status</option>
+                <option value="active">Aktif</option>
+                <option value="cleared">Selesai</option>
+              </select>
+            </div>
+          </div>
+          {alarms.length === 0 ? (
+            <div className="py-6 text-center text-xs text-muted-foreground">Belum ada riwayat alarm.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border/60 text-left text-muted-foreground">
+                    <th className="py-2 pr-3">Waktu Muncul</th>
+                    <th className="py-2 pr-3">Modul</th>
+                    <th className="py-2 pr-3">Kode</th>
+                    <th className="py-2 pr-3">Nama Alarm</th>
+                    <th className="py-2 pr-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {alarms.map((a) => (
+                    <tr key={a.id} className="border-b border-border/40">
+                      <td className="py-2 pr-3">{fmtDateTime(a.raisedAt)}</td>
+                      <td className="py-2 pr-3">{a.moduleLabel} (#{a.addr})</td>
+                      <td className="py-2 pr-3 font-mono">{a.alarmCode}</td>
+                      <td className="py-2 pr-3 font-medium">{a.alarmName}</td>
+                      <td className="py-2 pr-3">
+                        {a.clearedAt ? (
+                          <span className="text-emerald-400">Selesai ({fmtDateTime(a.clearedAt)})</span>
+                        ) : (
+                          <span className="text-rose-400 font-semibold">Aktif</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Edit Label Modal */}
+      {editMod && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 space-y-3">
+            <h3 className="text-sm font-bold">Edit Label & Kapasitas Modul</h3>
+            <div className="space-y-2 text-xs">
+              <label className="block">
+                <span className="text-muted-foreground">Label</span>
+                <input
+                  value={editMod.label}
+                  onChange={(e) => setEditMod({ ...editMod, label: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-3"
+                />
+              </label>
+              <label className="block">
+                <span className="text-muted-foreground">Kapasitas (Ah)</span>
+                <input
+                  type="number"
+                  value={editMod.capacityAh}
+                  onChange={(e) => setEditMod({ ...editMod, capacityAh: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-3"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditMod(null)} className="h-8 rounded-lg border border-border px-3 text-xs">
+                Batal
+              </button>
+              <button type="button" onClick={() => void handleSaveEdit()} className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Replace Module Modal */}
+      {replaceMod && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 space-y-3">
+            <h3 className="text-sm font-bold">Ganti Modul: {replaceMod.label}</h3>
+            <p className="text-xs text-muted-foreground">
+              Riwayat modul lama akan ditutup dan riwayat baru dimulai pada alamat Modbus yang sama.
+            </p>
+            <div className="space-y-2 text-xs">
+              <label className="block">
+                <span className="text-muted-foreground">Alasan</span>
+                <select
+                  value={replaceMod.reason}
+                  onChange={(e) => setReplaceMod({ ...replaceMod, reason: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-3"
+                >
+                  <option value="rusak">Rusak</option>
+                  <option value="pensiun">Pensiun</option>
+                  <option value="upgrade">Upgrade</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-muted-foreground">Nomor Seri Baru (opsional)</span>
+                <input
+                  value={replaceMod.serial}
+                  onChange={(e) => setReplaceMod({ ...replaceMod, serial: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-3"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setReplaceMod(null)} className="h-8 rounded-lg border border-border px-3 text-xs">
+                Batal
+              </button>
+              <button type="button" onClick={() => void handleReplace()} className="h-8 rounded-lg bg-amber-500 px-3 text-xs font-semibold text-black">
+                Konfirmasi Ganti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: beruangkutub
+      POSTGRES_PASSWORD: beruangkutub_secret
+      POSTGRES_DB: beruangkutub
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U beruangkutub -d beruangkutub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://beruangkutub:beruangkutub_secret@postgres:5432/beruangkutub?sslmode=disable
+      APP_SECRET: 9f8e7d6c5b4a3210fedcba9876543210
+      PORT: "8080"
+      SERVER_URL: http://localhost:3000
+      FORCE_INSECURE_COOKIE: "1"
+      ADMIN_EMAIL: owner@polarbear.id
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-1234qwer}
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "3000:80"
+
+volumes:
+  pg_data:

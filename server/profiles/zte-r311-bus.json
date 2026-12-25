@@ -1,0 +1,21 @@
+{
+  "key": "zte-r311-bus",
+  "vendor": "ZTE",
+  "model": "ZXESM R311",
+  "device_type": "battery",
+  "protocol": "modbus-rtu",
+  "baudrate": 9600,
+  "description": "ZTE ZXESM R311 LFP 48V 15S Battery Bus (Read-Only)",
+  "writable": [],
+  "metrics": [
+    { "key": "soc", "label": "SOC", "unit": "%" },
+    { "key": "soh", "label": "SOH", "unit": "%" },
+    { "key": "voltage", "label": "Tegangan Pack", "unit": "V" },
+    { "key": "current", "label": "Arus Pack", "unit": "A" },
+    { "key": "power", "label": "Daya", "unit": "W" },
+    { "key": "cell_diff_mv", "label": "Selisih Sel", "unit": "mV" },
+    { "key": "temp_max_c", "label": "Suhu Maks", "unit": "°C" },
+    { "key": "cycles", "label": "Siklus", "unit": "" }
+  ],
+  "decoder": {}
+}

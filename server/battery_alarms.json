@@ -1,0 +1,730 @@
+{
+ "s1b15": {
+  "name": "Suhu lingkungan tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 15
+ },
+ "s1b14": {
+  "name": "Tegangan pack tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 14
+ },
+ "s1b13": {
+  "name": "Arus discharge tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 13
+ },
+ "s1b12": {
+  "name": "Arus charge tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 12
+ },
+ "s1b10": {
+  "name": "Proteksi tegangan pack tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 1,
+  "bit": 10
+ },
+ "s1b9": {
+  "name": "Proteksi arus discharge tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 1,
+  "bit": 9
+ },
+ "s1b8": {
+  "name": "Proteksi arus charge tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 1,
+  "bit": 8
+ },
+ "s1b7": {
+  "name": "Tegangan sel 5 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 7
+ },
+ "s1b6": {
+  "name": "Tegangan sel 4 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 6
+ },
+ "s1b5": {
+  "name": "Tegangan sel 3 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 5
+ },
+ "s1b4": {
+  "name": "Tegangan sel 2 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 4
+ },
+ "s1b3": {
+  "name": "Tegangan sel 1 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 3
+ },
+ "s1b2": {
+  "name": "Proteksi tegangan pack rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 1,
+  "bit": 2
+ },
+ "s1b1": {
+  "name": "Tegangan pack rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 1
+ },
+ "s1b0": {
+  "name": "Suhu lingkungan rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 1,
+  "bit": 0
+ },
+ "s2b15": {
+  "name": "Tegangan sel 13 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 15
+ },
+ "s2b14": {
+  "name": "Tegangan sel 12 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 14
+ },
+ "s2b13": {
+  "name": "Tegangan sel 11 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 13
+ },
+ "s2b12": {
+  "name": "Tegangan sel 10 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 12
+ },
+ "s2b11": {
+  "name": "Tegangan sel 9 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 11
+ },
+ "s2b10": {
+  "name": "Tegangan sel 8 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 10
+ },
+ "s2b9": {
+  "name": "Tegangan sel 7 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 9
+ },
+ "s2b8": {
+  "name": "Tegangan sel 6 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 8
+ },
+ "s2b7": {
+  "name": "Proteksi tegangan sel 6 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 2,
+  "bit": 7
+ },
+ "s2b6": {
+  "name": "Proteksi tegangan sel 5 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 2,
+  "bit": 6
+ },
+ "s2b5": {
+  "name": "Proteksi tegangan sel 4 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 2,
+  "bit": 5
+ },
+ "s2b4": {
+  "name": "Proteksi tegangan sel 3 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 2,
+  "bit": 4
+ },
+ "s2b3": {
+  "name": "Proteksi tegangan sel 2 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 2,
+  "bit": 3
+ },
+ "s2b2": {
+  "name": "Proteksi tegangan sel 1 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 2,
+  "bit": 2
+ },
+ "s2b1": {
+  "name": "Tegangan sel 15 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 1
+ },
+ "s2b0": {
+  "name": "Tegangan sel 14 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 2,
+  "bit": 0
+ },
+ "s3b15": {
+  "name": "Proteksi tegangan sel 14 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 15
+ },
+ "s3b14": {
+  "name": "Proteksi tegangan sel 13 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 14
+ },
+ "s3b13": {
+  "name": "Proteksi tegangan sel 12 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 13
+ },
+ "s3b12": {
+  "name": "Proteksi tegangan sel 11 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 12
+ },
+ "s3b11": {
+  "name": "Proteksi tegangan sel 10 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 11
+ },
+ "s3b10": {
+  "name": "Proteksi tegangan sel 9 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 10
+ },
+ "s3b9": {
+  "name": "Proteksi tegangan sel 8 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 9
+ },
+ "s3b8": {
+  "name": "Proteksi tegangan sel 7 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 8
+ },
+ "s3b7": {
+  "name": "Tegangan sel 7 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 7
+ },
+ "s3b6": {
+  "name": "Tegangan sel 6 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 6
+ },
+ "s3b5": {
+  "name": "Tegangan sel 5 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 5
+ },
+ "s3b4": {
+  "name": "Tegangan sel 4 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 4
+ },
+ "s3b3": {
+  "name": "Tegangan sel 3 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 3
+ },
+ "s3b2": {
+  "name": "Tegangan sel 2 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 2
+ },
+ "s3b1": {
+  "name": "Tegangan sel 1 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 3,
+  "bit": 1
+ },
+ "s3b0": {
+  "name": "Proteksi tegangan sel 15 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 3,
+  "bit": 0
+ },
+ "s4b15": {
+  "name": "Tegangan sel 15 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 15
+ },
+ "s4b14": {
+  "name": "Tegangan sel 14 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 14
+ },
+ "s4b13": {
+  "name": "Tegangan sel 13 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 13
+ },
+ "s4b12": {
+  "name": "Tegangan sel 12 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 12
+ },
+ "s4b11": {
+  "name": "Tegangan sel 11 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 11
+ },
+ "s4b10": {
+  "name": "Tegangan sel 10 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 10
+ },
+ "s4b9": {
+  "name": "Tegangan sel 9 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 9
+ },
+ "s4b8": {
+  "name": "Tegangan sel 8 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 4,
+  "bit": 8
+ },
+ "s4b7": {
+  "name": "Proteksi tegangan sel 8 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 7
+ },
+ "s4b6": {
+  "name": "Proteksi tegangan sel 7 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 6
+ },
+ "s4b5": {
+  "name": "Proteksi tegangan sel 6 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 5
+ },
+ "s4b4": {
+  "name": "Proteksi tegangan sel 5 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 4
+ },
+ "s4b3": {
+  "name": "Proteksi tegangan sel 4 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 3
+ },
+ "s4b2": {
+  "name": "Proteksi tegangan sel 3 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 2
+ },
+ "s4b1": {
+  "name": "Proteksi tegangan sel 2 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 1
+ },
+ "s4b0": {
+  "name": "Proteksi tegangan sel 1 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 4,
+  "bit": 0
+ },
+ "s5b15": {
+  "name": "Suhu charge sel 1 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 5,
+  "bit": 15
+ },
+ "s5b14": {
+  "name": "Proteksi tegangan sel 15 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 14
+ },
+ "s5b13": {
+  "name": "Proteksi tegangan sel 14 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 13
+ },
+ "s5b12": {
+  "name": "Proteksi tegangan sel 13 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 12
+ },
+ "s5b11": {
+  "name": "Proteksi tegangan sel 12 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 11
+ },
+ "s5b10": {
+  "name": "Proteksi tegangan sel 11 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 10
+ },
+ "s5b9": {
+  "name": "Proteksi tegangan sel 10 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 9
+ },
+ "s5b8": {
+  "name": "Proteksi tegangan sel 9 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 8
+ },
+ "s5b7": {
+  "name": "Suhu discharge sel 1 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 5,
+  "bit": 7
+ },
+ "s5b6": {
+  "name": "Proteksi suhu charge sel 4 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 6
+ },
+ "s5b5": {
+  "name": "Proteksi suhu charge sel 3 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 5
+ },
+ "s5b4": {
+  "name": "Proteksi suhu charge sel 2 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 4
+ },
+ "s5b3": {
+  "name": "Proteksi suhu charge sel 1 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 5,
+  "bit": 3
+ },
+ "s5b2": {
+  "name": "Suhu charge sel 4 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 5,
+  "bit": 2
+ },
+ "s5b1": {
+  "name": "Suhu charge sel 3 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 5,
+  "bit": 1
+ },
+ "s5b0": {
+  "name": "Suhu charge sel 2 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 5,
+  "bit": 0
+ },
+ "s6b15": {
+  "name": "Suhu charge sel 1 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 15
+ },
+ "s6b14": {
+  "name": "Proteksi suhu discharge sel 4 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 14
+ },
+ "s6b13": {
+  "name": "Proteksi suhu discharge sel 3 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 13
+ },
+ "s6b12": {
+  "name": "Proteksi suhu discharge sel 2 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 12
+ },
+ "s6b11": {
+  "name": "Proteksi suhu discharge sel 1 tinggi",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 11
+ },
+ "s6b10": {
+  "name": "Suhu discharge sel 4 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 10
+ },
+ "s6b9": {
+  "name": "Suhu discharge sel 3 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 9
+ },
+ "s6b8": {
+  "name": "Suhu discharge sel 2 tinggi",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 8
+ },
+ "s6b7": {
+  "name": "Suhu discharge sel 1 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 7
+ },
+ "s6b6": {
+  "name": "Proteksi suhu charge sel 4 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 6
+ },
+ "s6b5": {
+  "name": "Proteksi suhu charge sel 3 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 5
+ },
+ "s6b4": {
+  "name": "Proteksi suhu charge sel 2 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 4
+ },
+ "s6b3": {
+  "name": "Proteksi suhu charge sel 1 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 6,
+  "bit": 3
+ },
+ "s6b2": {
+  "name": "Suhu charge sel 4 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 2
+ },
+ "s6b1": {
+  "name": "Suhu charge sel 3 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 1
+ },
+ "s6b0": {
+  "name": "Suhu charge sel 2 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 6,
+  "bit": 0
+ },
+ "s7b14": {
+  "name": "Proteksi suhu discharge sel 4 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 7,
+  "bit": 14
+ },
+ "s7b13": {
+  "name": "Proteksi suhu discharge sel 3 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 7,
+  "bit": 13
+ },
+ "s7b12": {
+  "name": "Proteksi suhu discharge sel 2 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 7,
+  "bit": 12
+ },
+ "s7b11": {
+  "name": "Proteksi suhu discharge sel 1 rendah",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 7,
+  "bit": 11
+ },
+ "s7b10": {
+  "name": "Suhu discharge sel 4 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 7,
+  "bit": 10
+ },
+ "s7b9": {
+  "name": "Suhu discharge sel 3 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 7,
+  "bit": 9
+ },
+ "s7b8": {
+  "name": "Suhu discharge sel 2 rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 7,
+  "bit": 8
+ },
+ "s7b1": {
+  "name": "SOC rendah",
+  "severity": "warning",
+  "kind": "alarm",
+  "status": 7,
+  "bit": 1
+ },
+ "s9b8": {
+  "name": "Hubung singkat baterai",
+  "severity": "critical",
+  "kind": "protection",
+  "status": 9,
+  "bit": 8
+ }
+}
