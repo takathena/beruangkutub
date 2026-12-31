@@ -5,10 +5,16 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  apiGet, apiPatch, apiPost, cn, fmtDateTime, timeAgo,
-  type BatteryAlarmEvent, type BatteryGatewaySummary, type BatteryHealthData, type BatteryModuleRow,
+  apiGet, apiPatch, apiPost, cn, fmtClock, fmtDateTime, timeAgo,
+  type BatteryAlarmEvent, type BatteryHealthData, type BatteryModuleRow,
 } from '@/lib/api';
 import { useApp } from '@/lib/store';
+import { ActionButton } from '@/components/hairline/action-button';
+import { ActivityRings } from '@/components/hairline/activity-rings';
+import { ButtonGroup } from '@/components/hairline/button-group';
+import { LiquidTabs } from '@/components/hairline/liquid-tabs';
+import { NumberRoll } from '@/components/hairline/number-roll';
+import { TextMorph } from '@/components/hairline/text-morph';
 
 interface GatewayDashboardRes {
   gateway: {
@@ -63,12 +69,46 @@ const GRADE_STYLE: Record<string, string> = {
   kritis: 'border-rose-500/50 text-rose-400 bg-rose-500/10',
 };
 
+// Pembagian sel menjadi N kelompok kira-kira sama besar (suhu sensor mengawasi sekelompok sel).
+// Contoh: 15 sel, 4 sensor -> [0-3], [4-7], [8-10], [11-14] (indeks inklusif).
+function tempGroups(nCells: number, nTemps: number): Array<[number, number]> {
+  if (nCells <= 0 || nTemps <= 0) return [];
+  const out: Array<[number, number]> = [];
+  let start = 0;
+  for (let i = 0; i < nTemps; i++) {
+    const end = Math.round(((i + 1) * nCells) / nTemps);
+    out.push([start, Math.max(start, end - 1)]);
+    start = end;
+  }
+  return out;
+}
+
+// Peta indeks sensor suhu untuk tiap sel (estimasi per-sel dari sensor zona).
+function cellTempMap(nCells: number, nTemps: number): number[] {
+  const map: number[] = [];
+  tempGroups(nCells, nTemps).forEach(([from, to], sensorIdx) => {
+    for (let c = from; c <= to; c++) map[c] = sensorIdx;
+  });
+  return map;
+}
+
+// Warna teks berdasarkan suhu sel: normal <38°C, hangat 38-45°C, panas >45°C.
+function tempTextClass(t: number | undefined): string {
+  if (t === undefined || Number.isNaN(t)) return 'text-muted-foreground';
+  if (t >= 45) return 'text-rose-400';
+  if (t >= 38) return 'text-amber-400';
+  return 'text-sky-400';
+}
+
 export function BatteryPage() {
-  const { session } = useApp();
+  const {
+    session,
+    batteryGateways: gateways,
+    selectedBatteryGwId: selectedGwId,
+    loadBatteryGateways,
+  } = useApp();
   const isAdmin = session?.role === 'admin';
 
-  const [gateways, setGateways] = useState<BatteryGatewaySummary[]>([]);
-  const [selectedGwId, setSelectedGwId] = useState<string>('');
   const [dash, setDash] = useState<GatewayDashboardRes | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'modules' | 'energy' | 'alarms'>('modules');
@@ -87,6 +127,20 @@ export function BatteryPage() {
   const [editMod, setEditMod] = useState<{ id: string; label: string; capacityAh: string } | null>(null);
   const [replaceMod, setReplaceMod] = useState<{ id: string; label: string; reason: string; serial: string } | null>(null);
 
+  // Tutup modal dengan tombol Escape
+  const anyModalOpen = Boolean(editMod) || Boolean(replaceMod);
+  useEffect(() => {
+    if (!anyModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditMod(null);
+        setReplaceMod(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [anyModalOpen]);
+
   // Alarms state
   const [alarms, setAlarms] = useState<BatteryAlarmEvent[]>([]);
   const [alarmStatus, setAlarmStatus] = useState<'all' | 'active' | 'cleared'>('all');
@@ -95,19 +149,6 @@ export function BatteryPage() {
   // Monthly report state
   const [reportMonth, setReportMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
   const [reportMods, setReportMods] = useState<ModuleReportRow[]>([]);
-
-  const loadGateways = useCallback(async () => {
-    try {
-      const res = await apiGet<{ gateways: BatteryGatewaySummary[] }>('/api/battery/gateways');
-      const gws = res.gateways ?? [];
-      setGateways(gws);
-      setSelectedGwId((prev) => (prev && gws.some((g) => g.id === prev) ? prev : gws[0]?.id ?? ''));
-    } catch {
-      setGateways([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const loadDashboard = useCallback(async (gwId: string) => {
     if (!gwId) return;
@@ -120,8 +161,13 @@ export function BatteryPage() {
   }, []);
 
   useEffect(() => {
-    void loadGateways();
-  }, [loadGateways]);
+    void loadBatteryGateways().finally(() => setLoading(false));
+  }, [loadBatteryGateways]);
+
+  // Gateway diganti dari navbar -> reset modul yang terpilih
+  useEffect(() => {
+    setSelectedModuleId(null);
+  }, [selectedGwId]);
 
   useEffect(() => {
     if (!selectedGwId) return;
@@ -134,6 +180,41 @@ export function BatteryPage() {
     () => dash?.modules.find((m) => m.id === selectedModuleId) ?? null,
     [dash, selectedModuleId],
   );
+
+  // Waktu data ingest terakhir diterima (max lastSeen antar modul, fallback ke gateway)
+  const latestTs = useMemo(() => {
+    const times = (dash?.modules ?? [])
+      .map((m) => m.lastSeenAt)
+      .filter((t): t is string => !!t)
+      .sort();
+    return times.length > 0 ? times[times.length - 1] : dash?.gateway?.lastSeenAt ?? null;
+  }, [dash]);
+
+  // Ring 7 hari (tab Energi): discharge harian dibanding rata-rata seminggu.
+  const ringDays = useMemo(() => {
+    return (dash?.daily ?? []).slice(-7).map((d) => {
+      const dt = new Date(d.day + 'T12:00:00');
+      return {
+        key: d.day,
+        label: new Intl.DateTimeFormat('id-ID', { weekday: 'narrow' }).format(dt),
+        title: new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(dt),
+        values: [d.dischargeKwh],
+      };
+    });
+  }, [dash?.daily]);
+
+  const ringGoals = useMemo(() => {
+    const week = dash?.daily ?? [];
+    const avg = week.length > 0 ? week.reduce((s, d) => s + d.dischargeKwh, 0) / week.length : 0;
+    return [
+      {
+        id: 'discharge',
+        label: 'Discharge vs rata-rata',
+        goal: Math.max(0.1, Math.round(avg * 10) / 10),
+        format: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+      },
+    ];
+  }, [dash?.daily]);
 
   useEffect(() => {
     if (!selectedModuleId) return;
@@ -182,8 +263,9 @@ export function BatteryPage() {
       await apiPost(`/api/battery/gateways/${selectedGwId}/recalibrate`);
       toast.success('Kalibrasi arus direset. Menunggu sampel baru.');
       void loadDashboard(selectedGwId);
-    } catch {
+    } catch (e) {
       toast.error('Gagal mereset kalibrasi');
+      throw e;
     }
   };
 
@@ -197,8 +279,9 @@ export function BatteryPage() {
       toast.success('Label & kapasitas modul diperbarui');
       setEditMod(null);
       void loadDashboard(selectedGwId);
-    } catch {
+    } catch (e) {
       toast.error('Gagal memperbarui modul');
+      throw e;
     }
   };
 
@@ -213,8 +296,9 @@ export function BatteryPage() {
       setReplaceMod(null);
       setSelectedModuleId(null);
       void loadDashboard(selectedGwId);
-    } catch {
+    } catch (e) {
       toast.error('Gagal mencatat penggantian modul');
+      throw e;
     }
   };
 
@@ -223,8 +307,9 @@ export function BatteryPage() {
     try {
       await apiPost('/api/battery/report/send', { deviceId: selectedGwId, month: reportMonth });
       toast.success('Laporan bulanan dikirim ke Telegram');
-    } catch {
+    } catch (e) {
       toast.error('Gagal mengirim laporan');
+      throw e;
     }
   };
 
@@ -248,15 +333,15 @@ export function BatteryPage() {
   const sum = dash?.summary;
   const staleOver60s = gw?.lastSeenAt ? (Date.now() - new Date(gw.lastSeenAt).getTime()) > 60_000 : true;
 
+  // Waktu data ingest terakhir diterima (max lastSeen antar modul, fallback ke gateway)
+  const latestFreshSecs = latestTs ? (Date.now() - new Date(latestTs).getTime()) / 1000 : Infinity;
+
   return (
     <div className="space-y-4">
       {/* Header + Gateway Picker */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight flex items-center gap-2">
-            <BatteryCharging className="h-5 w-5 text-emerald-400" />
-            Monitoring Baterai
-          </h1>
+          <h1 className="text-[18px] font-semibold tracking-tight">Monitoring Baterai</h1>
           {gw && (
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{gw.name}</span>
@@ -280,30 +365,29 @@ export function BatteryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {gateways.length > 1 && (
-            <select
-              value={selectedGwId}
-              onChange={(e) => {
-                setSelectedGwId(e.target.value);
-                setSelectedModuleId(null);
-              }}
-              className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-semibold"
-            >
-              {gateways.map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
-              ))}
-            </select>
-          )}
           {isAdmin && gw && (
-            <button
-              type="button"
-              onClick={() => void handleRecalibrate()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold hover:bg-muted"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Kalibrasi Ulang Arus
-            </button>
+            <ActionButton
+              size="md"
+              variant="outline"
+              icon={<RefreshCw className="h-3.5 w-3.5" />}
+              labels={{ idle: 'Kalibrasi Ulang Arus', pending: 'Mengkalibrasi…', success: 'Terkalibrasi', error: 'Gagal' }}
+              action={handleRecalibrate}
+            />
           )}
+          <span
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold"
+            title={latestTs ? `Data terakhir diterima pukul ${fmtDateTime(latestTs)} WIB` : 'Belum ada data yang diterima'}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                latestFreshSecs <= 120 ? 'bg-emerald-400' : latestTs ? 'bg-amber-400' : 'bg-muted-foreground/60'
+              }`}
+            />
+            Data Terbaru
+            <span className="stat-num text-muted-foreground">
+              <TextMorph>{latestTs ? fmtClock(latestTs) : '—'}</TextMorph>
+            </span>
+          </span>
         </div>
       </div>
 
@@ -312,54 +396,58 @@ export function BatteryPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
             <div className="text-[11px] text-muted-foreground">Tegangan Pack</div>
-            <div className="mt-1 text-lg font-bold">{sum.packV.toFixed(2)} V</div>
+            <div className="mt-1 text-lg font-bold">
+              <NumberRoll value={sum.packV} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix=" V" from={0} duration={700} />
+            </div>
           </div>
           <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
             <div className="text-[11px] text-muted-foreground">
               Arus Total {!gw.calibrated && <span className="text-amber-400">(belum dikalibrasi)</span>}
             </div>
-            <div className="mt-1 text-lg font-bold">{sum.totalCurrentA.toFixed(2)} A</div>
+            <div className="mt-1 text-lg font-bold">
+              <NumberRoll value={sum.totalCurrentA} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix=" A" from={0} duration={700} />
+            </div>
           </div>
           <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
             <div className="text-[11px] text-muted-foreground">Daya Pack</div>
-            <div className="mt-1 text-lg font-bold">{Math.round(sum.totalPowerW)} W</div>
+            <div className="mt-1 text-lg font-bold">
+              <NumberRoll value={Math.round(sum.totalPowerW)} suffix=" W" from={0} duration={700} />
+            </div>
           </div>
           <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
             <div className="text-[11px] text-muted-foreground">SOC Rata-rata</div>
-            <div className="mt-1 text-lg font-bold text-emerald-400">{sum.avgSoc.toFixed(1)}%</div>
+            <div className="mt-1 text-lg font-bold text-emerald-400">
+              <NumberRoll value={sum.avgSoc} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} suffix="%" from={0} duration={700} />
+            </div>
           </div>
           <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
             <div className="text-[11px] text-muted-foreground">SOH Rata-rata</div>
-            <div className="mt-1 text-lg font-bold">{sum.avgSoh.toFixed(1)}%</div>
+            <div className="mt-1 text-lg font-bold">
+              <NumberRoll value={sum.avgSoh} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} suffix="%" from={0} duration={700} />
+            </div>
           </div>
           <div className="rounded-2xl border border-border/70 bg-card/70 p-3.5">
             <div className="text-[11px] text-muted-foreground">Modul Online</div>
             <div className="mt-1 text-lg font-bold">
-              {sum.onlineCount} / {gw.expectedModules || sum.moduleCount}
+              <NumberRoll value={sum.onlineCount} from={0} duration={700} /> / {gw.expectedModules || sum.moduleCount}
             </div>
           </div>
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-border/70 pb-2">
-        {[
-          { key: 'modules', label: 'Modul & Detail Sel' },
-          { key: 'energy', label: 'Energi Harian & Laporan' },
-          { key: 'alarms', label: 'Log Alarm' },
-        ].map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key as typeof tab)}
-            className={cn(
-              'rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors',
-              tab === t.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="overflow-x-auto">
+        <LiquidTabs
+          label="Tab Halaman Baterai"
+          size="sm"
+          value={tab}
+          onValueChange={(v) => setTab(v as typeof tab)}
+          tabs={[
+            { value: 'modules', label: 'Modul & Detail Sel', icon: <BatteryCharging className="size-3.5" /> },
+            { value: 'energy', label: 'Energi Harian & Laporan', icon: <Activity className="size-3.5" /> },
+            { value: 'alarms', label: 'Log Alarm', icon: <AlertTriangle className="size-3.5" /> },
+          ]}
+        />
       </div>
 
       {/* TAB 1: MODULES */}
@@ -380,7 +468,7 @@ export function BatteryPage() {
                   <div>
                     <div className="text-sm font-bold">{m.label}</div>
                     <div className="text-[11px] text-muted-foreground">
-                      Alamat {m.addr} • {m.capacityAh} Ah • {m.online ? (m.statusText ?? 'online') : 'offline'}
+                      Alamat {m.addr} • {m.capacityAh} Ah • <TextMorph>{m.online ? (m.statusText ?? 'online') : 'offline'}</TextMorph>
                     </div>
                   </div>
                   {m.healthScore !== null && (
@@ -391,7 +479,7 @@ export function BatteryPage() {
                       )}
                       title={`Health Score: ${m.healthScore}`}
                     >
-                      {m.healthScore}
+                      <NumberRoll value={m.healthScore} duration={600} />
                     </div>
                   )}
                 </div>
@@ -399,33 +487,37 @@ export function BatteryPage() {
                 <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div>
                     <div className="text-[10px] text-muted-foreground">SOC</div>
-                    <div className="font-bold">{m.soc !== null ? `${m.soc}%` : '-'}</div>
+                    <div className="font-bold">{m.soc != null ? <NumberRoll value={m.soc} suffix="%" duration={600} /> : '-'}</div>
                   </div>
                   <div>
                     <div className="text-[10px] text-muted-foreground">Tegangan</div>
-                    <div className="font-bold">{m.packV !== null ? `${m.packV.toFixed(2)} V` : '-'}</div>
+                    <div className="font-bold">
+                      {m.packV != null ? <NumberRoll value={m.packV} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix=" V" duration={600} /> : '-'}
+                    </div>
                   </div>
                   <div>
                     <div className="text-[10px] text-muted-foreground">Arus</div>
                     <div className="font-bold">
-                      {m.currentSignedA !== null
-                        ? `${m.currentSignedA.toFixed(1)} A`
-                        : m.currentA !== null
-                        ? `${m.currentA.toFixed(1)} A`
-                        : '-'}
+                      {(m.currentSignedA ?? m.currentA) != null ? (
+                        <NumberRoll value={m.currentSignedA ?? m.currentA ?? 0} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} suffix=" A" duration={600} />
+                      ) : (
+                        '-'
+                      )}
                     </div>
                   </div>
                   <div>
                     <div className="text-[10px] text-muted-foreground">Selisih Sel</div>
-                    <div className="font-bold">{m.cellDiffMv !== null ? `${Math.round(m.cellDiffMv)} mV` : '-'}</div>
+                    <div className="font-bold">{m.cellDiffMv != null ? <NumberRoll value={Math.round(m.cellDiffMv)} suffix=" mV" duration={600} /> : '-'}</div>
                   </div>
                   <div>
                     <div className="text-[10px] text-muted-foreground">Suhu Maks</div>
-                    <div className="font-bold">{m.tempMaxC !== null ? `${m.tempMaxC.toFixed(1)}°C` : '-'}</div>
+                    <div className="font-bold">
+                      {m.tempMaxC != null ? <NumberRoll value={m.tempMaxC} format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }} suffix="°C" duration={600} /> : '-'}
+                    </div>
                   </div>
                   <div>
                     <div className="text-[10px] text-muted-foreground">Siklus</div>
-                    <div className="font-bold">{m.cycles ?? '-'}</div>
+                    <div className="font-bold">{m.cycles != null ? <NumberRoll value={m.cycles} duration={600} /> : '-'}</div>
                   </div>
                 </div>
 
@@ -465,8 +557,11 @@ export function BatteryPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="sm"
+                    variant="outline"
+                    icon={<Edit3 className="h-3.5 w-3.5" />}
+                    label="Edit Label/Ah"
                     onClick={() =>
                       setEditMod({
                         id: selectedModule.id,
@@ -474,13 +569,13 @@ export function BatteryPage() {
                         capacityAh: String(selectedModule.capacityAh),
                       })
                     }
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold hover:bg-muted"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" /> Edit Label/Ah
-                  </button>
+                  />
                   {isAdmin && (
-                    <button
-                      type="button"
+                    <ActionButton
+                      size="sm"
+                      variant="destructive"
+                      icon={<Repeat className="h-3.5 w-3.5" />}
+                      label="Ganti Modul"
                       onClick={() =>
                         setReplaceMod({
                           id: selectedModule.id,
@@ -489,18 +584,15 @@ export function BatteryPage() {
                           serial: '',
                         })
                       }
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
-                    >
-                      <Repeat className="h-3.5 w-3.5" /> Ganti Modul
-                    </button>
+                    />
                   )}
                 </div>
               </div>
 
-              {/* 15 Cell Voltages Bar Chart */}
+              {/* 15 Cell Voltages + Estimated Per-Cell Temperatures */}
               <div>
-                <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="font-semibold">Tegangan 15 Sel (mV)</span>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs">
+                  <span className="font-semibold">Tegangan &amp; Suhu 15 Sel</span>
                   <span className="text-muted-foreground">
                     Min: {selectedModule.cellMinMv ?? '-'} mV • Max: {selectedModule.cellMaxMv ?? '-'} mV • Selisih: {selectedModule.cellDiffMv ?? '-'} mV
                   </span>
@@ -510,6 +602,9 @@ export function BatteryPage() {
                     const pct = Math.max(5, Math.min(100, ((mv - 2800) / (3650 - 2800)) * 100));
                     const isMin = selectedModule.cellMinMv === mv;
                     const isMax = selectedModule.cellMaxMv === mv;
+                    const temps = selectedModule.tempsC ?? [];
+                    const sensorIdx = cellTempMap((selectedModule.cellsMv ?? []).length, temps.length)[idx];
+                    const estTemp = sensorIdx !== undefined ? temps[sensorIdx] : undefined;
                     return (
                       <div key={idx} className="flex flex-col items-center rounded-lg border border-border/50 bg-background/50 p-1.5">
                         <div className="text-[9px] text-muted-foreground">C{idx + 1}</div>
@@ -523,10 +618,26 @@ export function BatteryPage() {
                           />
                         </div>
                         <div className="text-[10px] font-semibold">{mv}</div>
+                        <div
+                          className={cn('text-[9px] font-medium', tempTextClass(estTemp))}
+                          title={
+                            estTemp !== undefined
+                              ? `Estimasi suhu sel ${idx + 1} (sensor T${sensorIdx + 1} zona sel ini)`
+                              : 'Suhu sel tidak tersedia'
+                          }
+                        >
+                          {estTemp !== undefined ? `${estTemp.toFixed(1)}°` : '—'}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
+                {(selectedModule.tempsC ?? []).length > 0 && (
+                  <p className="mt-1.5 text-[10px] text-muted-foreground">
+                    * Suhu per sel merupakan estimasi dari {selectedModule.tempsC.length} sensor NTC (setiap sensor
+                    mengawasi zona beberapa sel) — bukan pengukuran individual per sel.
+                  </p>
+                )}
               </div>
 
               {/* Temperatures + Active Alarms */}
@@ -536,12 +647,16 @@ export function BatteryPage() {
                     <Thermometer className="h-4 w-4 text-orange-400" /> Suhu Sel & Lingkungan
                   </div>
                   <div className="grid grid-cols-5 gap-2 text-center text-xs">
-                    {(selectedModule.tempsC ?? []).map((t, i) => (
-                      <div key={i} className="rounded-lg bg-muted/40 p-2">
-                        <div className="text-[10px] text-muted-foreground">T{i + 1}</div>
-                        <div className="font-bold">{t.toFixed(1)}°C</div>
-                      </div>
-                    ))}
+                    {(selectedModule.tempsC ?? []).map((t, i) => {
+                      const [from, to] = tempGroups((selectedModule.cellsMv ?? []).length, selectedModule.tempsC.length)[i] ?? [0, 0];
+                      return (
+                        <div key={i} className="rounded-lg bg-muted/40 p-2">
+                          <div className="text-[10px] text-muted-foreground">T{i + 1}</div>
+                          <div className={cn('font-bold', tempTextClass(t))}>{t.toFixed(1)}°C</div>
+                          <div className="text-[9px] text-muted-foreground">Sel {from + 1}–{to + 1}</div>
+                        </div>
+                      );
+                    })}
                     <div className="rounded-lg bg-muted/40 p-2">
                       <div className="text-[10px] text-muted-foreground">Env</div>
                       <div className="font-bold">{selectedModule.envTempC?.toFixed(1) ?? '-'}°C</div>
@@ -594,15 +709,15 @@ export function BatteryPage() {
                       <option value="cell_diff">Selisih Sel (mV)</option>
                       <option value="temp">Suhu Maks (°C)</option>
                     </select>
-                    <select
-                      value={histRange}
-                      onChange={(e) => setHistRange(e.target.value)}
-                      className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
-                    >
-                      <option value="24h">24 Jam</option>
-                      <option value="7d">7 Hari</option>
-                      <option value="30d">30 Hari</option>
-                    </select>
+                    <ButtonGroup
+                      size="sm"
+                      label="Rentang waktu grafik"
+                      items={[
+                        { id: '24h', label: '24 Jam', active: histRange === '24h', onClick: () => setHistRange('24h') },
+                        { id: '7d', label: '7 Hari', active: histRange === '7d', onClick: () => setHistRange('7d') },
+                        { id: '30d', label: '30 Hari', active: histRange === '30d', onClick: () => setHistRange('30d') },
+                      ]}
+                    />
                   </div>
                 </div>
                 {histReplacements.length > 0 && (
@@ -650,7 +765,7 @@ export function BatteryPage() {
                         GRADE_STYLE[healthData.health.grade],
                       )}
                     >
-                      {healthData.health.score} / 100 — {healthData.health.grade.replace('_', ' ')}
+                      <NumberRoll value={healthData.health.score} duration={700} /> / 100 — {healthData.health.grade.replace('_', ' ')}
                     </span>
                   </div>
 
@@ -696,6 +811,15 @@ export function BatteryPage() {
       {/* TAB 2: ENERGY & MONTHLY REPORTS (A9 + A12) */}
       {tab === 'energy' && dash && (
         <div className="space-y-4">
+          {ringDays.length > 0 && (
+            <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
+              <h3 className="text-sm font-bold">Tren Discharge 7 Hari</h3>
+              <p className="mb-1 text-xs text-muted-foreground">
+                Klik hari untuk melihat detail; cincian membandingkan discharge harian terhadap rata-rata mingguan.
+              </p>
+              <ActivityRings goals={ringGoals} days={ringDays} locales="id-ID" borderless />
+            </div>
+          )}
           <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
             <h3 className="text-sm font-bold mb-3">Ringkasan Energi Harian (14 Hari Terakhir)</h3>
             {dash.daily.length === 0 ? (
@@ -740,17 +864,17 @@ export function BatteryPage() {
                 />
                 <a
                   href={`/api/battery/export?deviceId=${encodeURIComponent(selectedGwId)}&month=${encodeURIComponent(reportMonth)}`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-medium hover:bg-accent"
                 >
-                  <Download className="h-3.5 w-3.5" /> Ekspor CSV
+                  <Download className="h-3 w-3" /> Ekspor CSV
                 </a>
-                <button
-                  type="button"
-                  onClick={() => void handleSendReport()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground"
-                >
-                  <Send className="h-3.5 w-3.5" /> Kirim Telegram
-                </button>
+                <ActionButton
+                  size="sm"
+                  variant="primary"
+                  icon={<Send className="h-3.5 w-3.5" />}
+                  labels={{ idle: 'Kirim Telegram', pending: 'Mengirim…', success: 'Terkirim', error: 'Gagal' }}
+                  action={handleSendReport}
+                />
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -872,12 +996,13 @@ export function BatteryPage() {
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditMod(null)} className="h-8 rounded-lg border border-border px-3 text-xs">
-                Batal
-              </button>
-              <button type="button" onClick={() => void handleSaveEdit()} className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">
-                Simpan
-              </button>
+              <ActionButton size="sm" variant="ghost" label="Batal" onClick={() => setEditMod(null)} />
+              <ActionButton
+                size="sm"
+                variant="primary"
+                labels={{ idle: 'Simpan', pending: 'Menyimpan…', success: 'Tersimpan', error: 'Gagal' }}
+                action={handleSaveEdit}
+              />
             </div>
           </div>
         </div>
@@ -914,12 +1039,13 @@ export function BatteryPage() {
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setReplaceMod(null)} className="h-8 rounded-lg border border-border px-3 text-xs">
-                Batal
-              </button>
-              <button type="button" onClick={() => void handleReplace()} className="h-8 rounded-lg bg-amber-500 px-3 text-xs font-semibold text-black">
-                Konfirmasi Ganti
-              </button>
+              <ActionButton size="sm" variant="ghost" label="Batal" onClick={() => setReplaceMod(null)} />
+              <ActionButton
+                size="sm"
+                variant="destructive"
+                labels={{ idle: 'Konfirmasi Ganti', pending: 'Mencatat…', success: 'Tercatat', error: 'Gagal' }}
+                action={handleReplace}
+              />
             </div>
           </div>
         </div>

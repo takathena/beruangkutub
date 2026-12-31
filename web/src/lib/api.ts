@@ -79,6 +79,9 @@ export interface DeviceAccess {
 export interface LiveReading {
   ts: string;
   pvW: number;
+  /** Daya per MPPT — null bila perangkat/reading lama tidak melaporkan split. */
+  pv1W?: number | null;
+  pv2W?: number | null;
   loadW: number;
   battW: number;
   soc: number;

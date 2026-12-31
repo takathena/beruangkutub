@@ -9,7 +9,6 @@ import { BatteryPage } from "@/pages/BatteryPage";
 import { DevicesPage } from "@/pages/DevicesPage";
 import { AlertsPage } from "@/pages/AlertsPage";
 import { ReportsPage } from "@/pages/ReportsPage";
-import { ProgressPage } from "@/pages/ProgressPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { AdminPage } from "@/pages/AdminPage";
 
@@ -19,7 +18,6 @@ const VALID_VIEWS: NavView[] = [
   "devices",
   "alerts",
   "reports",
-  "progress",
   "settings",
   "admin",
 ];
@@ -32,6 +30,11 @@ function InnerApp() {
   useEffect(() => {
     const syncFromHash = () => {
       const h = window.location.hash.replace(/^#\/?/, "") as NavView;
+      // Hash lama #progress (menu yang dipindah ke section Laporan) dialihkan ke #reports.
+      if (h === ("progress" as NavView)) {
+        setView("reports");
+        return;
+      }
       if (VALID_VIEWS.includes(h)) {
         setView(h);
       }
@@ -73,8 +76,6 @@ function InnerApp() {
         return <AlertsPage />;
       case "reports":
         return <ReportsPage />;
-      case "progress":
-        return <ProgressPage />;
       case "settings":
         return <SettingsPage viewport={viewport} />;
       case "admin":

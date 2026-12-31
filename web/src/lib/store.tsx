@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiGet, type DeviceRow, type ProfileRow, type SessionUser } from './api';
+import { apiGet, type BatteryGatewaySummary, type DeviceRow, type ProfileRow, type SessionUser } from './api';
 
-export type NavView = 'dashboard' | 'battery' | 'devices' | 'alerts' | 'reports' | 'progress' | 'settings' | 'admin';
+export type NavView = 'dashboard' | 'battery' | 'devices' | 'alerts' | 'reports' | 'settings' | 'admin';
 
 interface AppContextValue {
   session: SessionUser | null;
@@ -11,6 +11,10 @@ interface AppContextValue {
   users: Array<{ id: string; name: string; email: string; role: string }>;
   selectedDeviceId: string;
   setSelectedDeviceId: (id: string) => void;
+  batteryGateways: BatteryGatewaySummary[];
+  selectedBatteryGwId: string;
+  setSelectedBatteryGwId: (id: string) => void;
+  loadBatteryGateways: () => Promise<void>;
   view: NavView;
   setView: (v: NavView) => void;
   dark: boolean;
@@ -32,7 +36,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
   const [users, setUsers] = useState<Array<{ id: string; name: string; email: string; role: string }>>([]);
   const [selectedDeviceId, setSelectedDeviceIdState] = useState<string>(() => localStorage.getItem('bk-device-id') ?? '');
-  const [view, setView] = useState<NavView>(() => (localStorage.getItem('bk-view') as NavView) || 'dashboard');
+  const [batteryGateways, setBatteryGateways] = useState<BatteryGatewaySummary[]>([]);
+  const [selectedBatteryGwId, setSelectedBatteryGwIdState] = useState<string>(() => localStorage.getItem('bk-battery-gw-id') ?? '');
+  // View 'progress' lama (sebelum dipindah ke section Laporan) dimigrasikan ke 'reports'.
+  const [view, setView] = useState<NavView>(() => {
+    const v = localStorage.getItem('bk-view');
+    if (!v) return 'dashboard';
+    if (v === 'progress') return 'reports';
+    const valid: NavView[] = ['dashboard', 'battery', 'devices', 'alerts', 'reports', 'settings', 'admin'];
+    return valid.includes(v as NavView) ? (v as NavView) : 'dashboard';
+  });
   const [dark, setDark] = useState<boolean>(() => localStorage.getItem('bk-theme') !== 'light');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -49,6 +62,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setSelectedDeviceId = useCallback((id: string) => {
     setSelectedDeviceIdState(id);
     if (id) localStorage.setItem('bk-device-id', id);
+  }, []);
+
+  const setSelectedBatteryGwId = useCallback((id: string) => {
+    setSelectedBatteryGwIdState(id);
+    if (id) localStorage.setItem('bk-battery-gw-id', id);
+  }, []);
+
+  const loadBatteryGateways = useCallback(async () => {
+    try {
+      const res = await apiGet<{ gateways: BatteryGatewaySummary[] }>('/api/battery/gateways');
+      const gws = res.gateways ?? [];
+      setBatteryGateways(gws);
+      setSelectedBatteryGwIdState((prev) => (prev && gws.some((g) => g.id === prev) ? prev : gws[0]?.id ?? ''));
+    } catch {
+      setBatteryGateways([]);
+    }
   }, []);
 
   const loadBootstrap = useCallback(async () => {
@@ -103,6 +132,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         session, authChecked, devices, profiles, users,
         selectedDeviceId, setSelectedDeviceId, view, setView,
+        batteryGateways, selectedBatteryGwId, setSelectedBatteryGwId, loadBatteryGateways,
         dark, toggleDark: () => setDark((d) => !d),
         sidebarCollapsed, setSidebarCollapsed,
         refreshTick, bumpRefresh: () => setRefreshTick((n) => n + 1),

@@ -211,7 +211,7 @@ const SAMPLE_CSV = [
   'input,1,pv1_v,u16,0.1,Tegangan PV1,V,,,,',
   'input,3,pv1_w,u32,0.1,Daya PV1,W,,,,',
   'input,18,soc,u16,1,SOC Baterai,%,,,,',
-  'writable,1,output_source_priority,u16,1,Prioritas Sumber Output,,,SBU|SOL|UTI,false',
+  'writable,1,output_source_priority,u16,1,Prioritas Sumber Output,,,SBU|SOL|UTI|SUB,false',
   'writable,35,bulk_v,u16,0.1,Voltase Bulk,V,50,58,,true',
 ].join('\n');
 

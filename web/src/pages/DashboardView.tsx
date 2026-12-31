@@ -225,7 +225,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         </span>
       </div>
       <div className="mx-auto mt-1 flex w-full max-w-[900px] flex-1 items-center">
-        <EnergyFlow online={online} pvW={n?.pvW ?? 0} loadW={n?.loadW ?? 0} battW={n?.battW ?? 0} soc={n?.soc ?? 0} gridW={n?.gridW ?? 0} />
+        <EnergyFlow online={online} pvW={n?.pvW ?? 0} pv1W={n?.pv1W ?? null} pv2W={n?.pv2W ?? null} loadW={n?.loadW ?? 0} battW={n?.battW ?? 0} soc={n?.soc ?? 0} gridW={n?.gridW ?? 0} />
       </div>
       <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center">
         <div>

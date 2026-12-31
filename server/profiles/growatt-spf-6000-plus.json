@@ -13,10 +13,11 @@
       "options": [
         "SBU",
         "SOL",
-        "UTI"
+        "UTI",
+        "SUB"
       ],
       "danger": false,
-      "dangerNote": "SOL = hanya PV; malam hari output mati."
+      "dangerNote": "SOL = hanya PV; malam hari output mati. SUB = Smart Load (UTI jadi backup saat baterai lemah)."
     },
     {
       "id": "charger_source_priority",

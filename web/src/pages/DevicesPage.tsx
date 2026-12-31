@@ -73,6 +73,20 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
     loadSettings(openDev.id);
   }, [openDev?.id]);
 
+  // Escape menutup modal konfirmasi (paling depan) lalu drawer detail
+  const drawerOpen = Boolean(openDev);
+  const dangerOpen = Boolean(confirmDangerSpec);
+  useEffect(() => {
+    if (!drawerOpen && !dangerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (dangerOpen) setConfirmDangerSpec(null);
+      else setOpenId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen, dangerOpen]);
+
   const writableGroups = useMemo(() => {
     const list = profile?.writable ?? [];
     const common: WritableField[] = [];
@@ -377,7 +391,8 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                       <div className="rounded-xl border border-border/60 bg-muted/20 p-2">
                         <EnergyFlow
                           online={openDev.status === 'online'}
-                          pvW={openDev.latest.pvW} loadW={openDev.latest.loadW}
+                          pvW={openDev.latest.pvW} pv1W={openDev.latest.pv1W ?? null} pv2W={openDev.latest.pv2W ?? null}
+                          loadW={openDev.latest.loadW}
                           battW={openDev.latest.battW} soc={openDev.latest.soc}
                           gridW={Math.max(0, openDev.latest.gridW)}
                         />

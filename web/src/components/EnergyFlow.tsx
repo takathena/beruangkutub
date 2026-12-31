@@ -31,16 +31,23 @@ function Comet({ path, dur }: { path: string; dur: number }) {
 export interface EnergyFlowProps {
   online: boolean;
   pvW: number;
+  /** Daya per MPPT — ditampilkan dalam satu baris "MPPT1 / MPPT2" saat tersedia. */
+  pv1W?: number | null;
+  pv2W?: number | null;
   loadW: number;
   battW: number;
   soc: number;
   gridW: number;
 }
 
-export function EnergyFlow({ online, pvW, loadW, battW, soc, gridW }: EnergyFlowProps) {
+export function EnergyFlow({ online, pvW, pv1W, pv2W, loadW, battW, soc, gridW }: EnergyFlowProps) {
   const charging = battW < -1;
   const discharging = battW > 1;
   const battFlow = Math.abs(battW);
+  const hasSplit = pv1W != null && pv2W != null;
+  const pv1 = hasSplit ? pv1W ?? 0 : 0;
+  const pv2 = hasSplit ? pv2W ?? 0 : 0;
+  // Satu jalur saja: aktif bila total PV mengalir (cukup satu MPPT aktif pun aliran tetap hidup).
   const pvActive = online && pvW > 5;
   const loadActive = online && loadW > 5;
   const gridActive = online && gridW > 5;
@@ -86,13 +93,22 @@ export function EnergyFlow({ online, pvW, loadW, battW, soc, gridW }: EnergyFlow
         {gridActive && <Comet path={GRID_PATH} dur={2.8} />}
 
         <g className={pvActive ? '' : 'opacity-60'}>
-          <image href="/flow/pv-sun.png" x="68" y="46" width="72" height="72" preserveAspectRatio="xMidYMid meet" />
-          <text x="104" y="136" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">PLTS</text>
-          <text x="104" y="152" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--solar)" className="stat-num">{W(pvW)}</text>
+          <image href="/flow/pv-sun.webp" x="68" y="46" width="72" height="72" preserveAspectRatio="xMidYMid meet" />
+          {hasSplit ? (
+            <>
+              <text x="104" y="132" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--foreground)">PLTS · 2 MPPT</text>
+              <text x="104" y="149" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="var(--solar)" className="stat-num">{W(pv1)} / {W(pv2)}</text>
+            </>
+          ) : (
+            <>
+              <text x="104" y="136" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">PLTS</text>
+              <text x="104" y="152" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--solar)" className="stat-num">{W(pvW)}</text>
+            </>
+          )}
         </g>
 
         <g className={battActive ? '' : 'opacity-60'}>
-          <image href="/flow/battery.png" x="577" y="49" width="46" height="76" preserveAspectRatio="xMidYMid meet" />
+          <image href="/flow/battery.webp" x="577" y="49" width="46" height="76" preserveAspectRatio="xMidYMid meet" />
           <text x="600" y="136" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">BATERAI · {Math.round(soc)}%</text>
           <text x="600" y="152" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--grid)" className="stat-num">
             {charging ? '↑ ' : discharging ? '↓ ' : ''}{W(battFlow)}
@@ -100,13 +116,13 @@ export function EnergyFlow({ online, pvW, loadW, battW, soc, gridW }: EnergyFlow
         </g>
 
         <g className={loadActive ? '' : 'opacity-60'}>
-          <image href="/flow/house.png" x="536" y="224" width="128" height="77" preserveAspectRatio="xMidYMid meet" />
+          <image href="/flow/house.webp" x="536" y="224" width="128" height="77" preserveAspectRatio="xMidYMid meet" />
           <text x="600" y="316" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">BEBAN</text>
           <text x="600" y="332" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--battery)" className="stat-num">{W(loadW)}</text>
         </g>
 
         <g className={gridActive ? '' : 'opacity-60'}>
-          <image href="/flow/grid-tower.png" x="78" y="224" width="52" height="70" preserveAspectRatio="xMidYMid meet" style={{ filter: 'brightness(1.55)' }} />
+          <image href="/flow/grid-tower.webp" x="78" y="224" width="52" height="70" preserveAspectRatio="xMidYMid meet" style={{ filter: 'brightness(1.55)' }} />
           <text x="104" y="310" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--foreground)">PLN</text>
           <text x="104" y="326" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--battery)" className="stat-num">
             {gridW > 5 ? W(gridW) : '0 W'}
@@ -114,7 +130,7 @@ export function EnergyFlow({ online, pvW, loadW, battW, soc, gridW }: EnergyFlow
         </g>
 
         <g>
-          <image href="/flow/inverter.png" x="331" y="128" width="64" height="84" preserveAspectRatio="xMidYMid meet" />
+          <image href="/flow/inverter.webp" x="331" y="128" width="64" height="84" preserveAspectRatio="xMidYMid meet" />
           <text x="363" y="120" textAnchor="middle" fontSize="10.5" fontWeight="700" letterSpacing="1.6" fill="var(--muted-foreground)" style={{ paintOrder: 'stroke', stroke: 'var(--card)', strokeWidth: 5 }}>
             INVERTER
           </text>

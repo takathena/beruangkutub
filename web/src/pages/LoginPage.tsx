@@ -43,7 +43,7 @@ export function LoginPage() {
             Seluruh energi rumah,<br /><span className="text-gradient">dalam satu layar.</span>
           </h1>
           <div className="rounded-3xl border border-border/60 bg-card/90 p-2">
-            <EnergyFlow online pvW={3240} loadW={780} battW={-1460} soc={78} gridW={0} />
+            <EnergyFlow online pvW={3240} pv1W={2040} pv2W={1200} loadW={780} battW={-1460} soc={78} gridW={0} />
           </div>
         </section>
 

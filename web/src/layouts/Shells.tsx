@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  LayoutDashboard, Cpu, Bell, FileBarChart2, Flame, Shield, Settings as SettingsIcon,
+  LayoutDashboard, Cpu, Bell, FileBarChart2, Shield, Settings as SettingsIcon,
   Sun, Moon, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X, UserCheck, BatteryCharging,
 } from 'lucide-react';
 import { BearLogo } from '@/components/DeviceVisuals';
@@ -24,7 +24,6 @@ const NAV_ITEMS: NavDef[] = [
   { key: 'devices', label: 'Perangkat', icon: Cpu },
   { key: 'alerts', label: 'Notifikasi', icon: Bell },
   { key: 'reports', label: 'Laporan', icon: FileBarChart2 },
-  { key: 'progress', label: 'Progres', icon: Flame },
   { key: 'admin', label: 'Admin', icon: Shield, adminOnly: true },
   { key: 'settings', label: 'Pengaturan', icon: SettingsIcon },
 ];
@@ -96,6 +95,41 @@ function DeviceSelect({ compact = false }: { compact?: boolean }) {
   );
 }
 
+// Dropdown pemilih gateway baterai — dipakai di navbar khusus view "battery",
+// menggantikan dropdown inverter agar konteks pilihan tetap konsisten.
+function BatteryGatewaySelect({ compact = false }: { compact?: boolean }) {
+  const { view, batteryGateways, selectedBatteryGwId, setSelectedBatteryGwId, loadBatteryGateways } = useApp();
+  const onBattery = view === 'battery';
+
+  useEffect(() => {
+    if (!onBattery) return;
+    void loadBatteryGateways();
+    const iv = window.setInterval(() => void loadBatteryGateways(), 15000);
+    return () => window.clearInterval(iv);
+  }, [onBattery, loadBatteryGateways]);
+
+  if (!onBattery || batteryGateways.length === 0) return null;
+  return (
+    <UiSelect
+      ariaLabel="Pilih Gateway Baterai"
+      value={selectedBatteryGwId}
+      onChange={setSelectedBatteryGwId}
+      className={compact ? '!h-8 max-w-[165px] rounded-xl bg-card/80 text-xs font-semibold' : '!h-9 rounded-xl bg-card/80 text-xs font-semibold'}
+      options={batteryGateways.map((g) => ({
+        value: g.id,
+        label: g.name,
+        dot: g.status === 'online' ? 'online' : 'offline',
+      }))}
+    />
+  );
+}
+
+// Dropdown navbar sesuai konteks view: gateway baterai di section Baterai, inverter di section lain.
+function ContextDeviceSelect({ compact = false }: { compact?: boolean }) {
+  const { view } = useApp();
+  return view === 'battery' ? <BatteryGatewaySelect compact={compact} /> : <DeviceSelect compact={compact} />;
+}
+
 async function doLogout(loadBootstrap: () => Promise<void>) {
   await apiPost('/api/auth/logout').catch(() => {});
   await loadBootstrap();
@@ -125,7 +159,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="px-3 pb-3">
-            <DeviceSelect />
+            <ContextDeviceSelect />
           </div>
 
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-1">
@@ -186,7 +220,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
             <div className="truncate text-[15px] font-semibold tracking-tight">{title}</div>
             <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">POLARBEAR · MONITORING</div>
           </div>
-          {sidebarCollapsed && <DeviceSelect compact />}
+          {sidebarCollapsed && <ContextDeviceSelect compact />}
           <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-9 w-9 place-items-center rounded-full hover:bg-accent">
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -255,7 +289,7 @@ function TabletShell({ children }: { children: ReactNode }) {
             <div className="text-[9.5px] uppercase tracking-widest text-muted-foreground">MODE TABLET</div>
           </div>
           <div className="flex items-center gap-2">
-            <DeviceSelect compact />
+            <ContextDeviceSelect compact />
             <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-8 w-8 place-items-center rounded-full hover:bg-accent">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -279,6 +313,16 @@ function MobileShell({ children }: { children: ReactNode }) {
   const unread = useUnreadAlerts(!!session);
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // Escape menutup menu "Lainnya"
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
+
   const primaryTabs: NavDef[] = [
     { key: 'dashboard', label: 'Beranda', icon: LayoutDashboard },
     { key: 'devices', label: 'Inverter', icon: Cpu },
@@ -293,7 +337,7 @@ function MobileShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border/60 bg-background/85 px-3 backdrop-blur-md">
         <div className="flex items-center gap-2 min-w-0">
           <BearLogo className="h-7 w-7 shrink-0" />
-          <DeviceSelect compact />
+          <ContextDeviceSelect compact />
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-8 w-8 place-items-center rounded-full hover:bg-accent">
