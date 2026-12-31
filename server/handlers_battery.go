@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -585,6 +586,66 @@ func batteryAlarmsHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		}
 	}
 	return resOk(Obj{"alarms": out}), nil
+}
+
+// batteryRegisterGuideHandler: dokumentasi register Modbus BMS ZXESM R311 yang
+// dibaca firmware gateway + katalog alarm/proteksi (battery_alarms.json).
+func batteryRegisterGuideHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
+	if _, e := requireAuth(s, r); e != nil {
+		return nil, e
+	}
+
+	catalog := loadBatteryAlarms()
+	type alarmEnt struct {
+		Code     string `json:"code"`
+		Name     string `json:"name"`
+		Severity string `json:"severity"`
+		Kind     string `json:"kind"`
+		Status   int    `json:"status"`
+		Bit      int    `json:"bit"`
+	}
+	ents := make([]alarmEnt, 0, len(catalog))
+	for code, def := range catalog {
+		ents = append(ents, alarmEnt{
+			Code: code, Name: def.Name, Severity: def.Severity,
+			Kind: def.Kind, Status: def.Status, Bit: def.Bit,
+		})
+	}
+	sort.Slice(ents, func(i, j int) bool {
+		if ents[i].Status != ents[j].Status {
+			return ents[i].Status < ents[j].Status
+		}
+		return ents[i].Bit > ents[j].Bit
+	})
+
+	regs := []any{
+		Obj{"addr": "0x0080", "count": 1, "name": "Tegangan Pack", "scale": "/100", "unit": "V", "desc": "Tegangan terminal pack baterai"},
+		Obj{"addr": "0x0081", "count": 1, "name": "Tegangan Bus", "scale": "/100", "unit": "V", "desc": "Tegangan bus internal BMS"},
+		Obj{"addr": "0x0082", "count": 1, "name": "Suhu Lingkungan", "scale": "/10", "unit": "°C", "desc": "Suhu sekitar BMS (bertanda, komplemen 2)"},
+		Obj{"addr": "0x0083", "count": 1, "name": "Arus Pack", "scale": "/100", "unit": "A", "desc": "Arus charge/discharge pack (bertanda)"},
+		Obj{"addr": "0x0084–0x0092", "count": 15, "name": "Tegangan Sel 1–15", "scale": "raw", "unit": "mV", "desc": "Tegangan tiap sel (15 sel), presisi 0,001 V"},
+		Obj{"addr": "0x0093–0x0096", "count": 4, "name": "Suhu Sel 1–4", "scale": "/10", "unit": "°C", "desc": "Sensor suhu 4 zona sel (bertanda); tiap sensor mengawasi sekelompok sel"},
+		Obj{"addr": "0x0097", "count": 1, "name": "Arus Bus", "scale": "/100", "unit": "A", "desc": "Arus bus internal (bertanda)"},
+		Obj{"addr": "0x0098", "count": 1, "name": "SOC", "scale": "raw", "unit": "%", "desc": "State of Charge — level muatan tersisa"},
+		Obj{"addr": "0x0099", "count": 1, "name": "SOH", "scale": "raw", "unit": "%", "desc": "State of Health — kondisi baterai dibanding baru"},
+		Obj{"addr": "0x009A", "count": 1, "name": "Jumlah Siklus", "scale": "raw", "unit": "siklus", "desc": "Akumulasi siklus charge/discharge penuh"},
+		Obj{"addr": "0x009E", "count": 1, "name": "Status BMS", "scale": "bitmask", "unit": "—", "desc": "Status operasi BMS (kerja, seimbang, proteksi aktif)"},
+		Obj{"addr": "0x045A–0x045B", "count": 2, "name": "Energi Discharge Total", "scale": "raw", "unit": "kWh", "desc": "Energi discharge kumulatif, gabungan register 32-bit (hi+lo)"},
+		Obj{"addr": "0x0668…0x06E8", "count": 9, "name": "Status Alarm 1–9", "scale": "bitmask", "unit": "—", "desc": "9 register × 16 bit; tiap bit = satu alarm/proteksi (lihat katalog di bawah)"},
+	}
+
+	return resOk(Obj{
+		"protocol": Obj{
+			"mode":     "Modbus RTU",
+			"fc":       "0x04 (Read Input Registers)",
+			"serial":   "9600 8E1",
+			"bus":      "RS485",
+			"slaves":   "Alamat slave = DIP switch gateway + 230 (modul pertama biasanya 231)",
+			"pollRate": "Data real-time tiap siklus poll (~5 dtk); register alarm tiap ~30 dtk",
+		},
+		"registers":    regs,
+		"alarmCatalog": ents,
+	}), nil
 }
 
 func batteryModuleHealthHandler(s *AppState, r *http.Request) (*Res, *ApiError) {

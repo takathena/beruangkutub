@@ -90,6 +90,15 @@ export interface LiveReading {
   roomTempC: number | null;
 }
 
+export interface DeviceBatteryStat {
+  onlineCount: number;
+  moduleCount: number;
+  avgV: number;
+  powerW: number;
+  avgSoc: number;
+  avgSoh: number;
+}
+
 export interface DeviceRow {
   id: string;
   name: string;
@@ -109,6 +118,8 @@ export interface DeviceRow {
   owner: { id: string; name: string; email: string } | null;
   access: DeviceAccess;
   latest: LiveReading | null;
+  /** Ringkasan agregat modul — hanya terisi untuk gateway baterai. */
+  battery?: DeviceBatteryStat | null;
 }
 
 export interface WeatherDay {
@@ -262,6 +273,30 @@ export interface BatteryAlarmEvent {
   kind: string;
   raisedAt: string;
   clearedAt: string | null;
+}
+
+export interface BatteryRegisterDoc {
+  addr: string;
+  count: number;
+  name: string;
+  scale: string;
+  unit: string;
+  desc: string;
+}
+
+export interface BatteryAlarmDoc {
+  code: string;
+  name: string;
+  severity: 'warning' | 'critical';
+  kind: 'alarm' | 'protection';
+  status: number;
+  bit: number;
+}
+
+export interface BatteryRegisterGuide {
+  protocol: Record<string, string>;
+  registers: BatteryRegisterDoc[];
+  alarmCatalog: BatteryAlarmDoc[];
 }
 
 export interface BatteryHealthData {

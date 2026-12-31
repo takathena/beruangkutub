@@ -125,8 +125,10 @@ function BatteryGatewaySelect({ compact = false }: { compact?: boolean }) {
 }
 
 // Dropdown navbar sesuai konteks view: gateway baterai di section Baterai, inverter di section lain.
+// Section Perangkat tidak memakai dropdown — daftar perangkat sudah tampil di halaman itu sendiri.
 function ContextDeviceSelect({ compact = false }: { compact?: boolean }) {
   const { view } = useApp();
+  if (view === 'devices') return null;
   return view === 'battery' ? <BatteryGatewaySelect compact={compact} /> : <DeviceSelect compact={compact} />;
 }
 

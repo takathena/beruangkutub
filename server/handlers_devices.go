@@ -67,6 +67,11 @@ func deviceLiveStatus(latest *devLatest, fallbackLastSeen *time.Time, now time.T
 		return "offline", iso(latest.ts)
 	}
 	if fallbackLastSeen != nil {
+		// Gateway baterai tidak menulis ke tabel readings — last_seen_at di-refresh
+		// langsung oleh /api/battery/ingest, jadi jadikan acuan status online.
+		if seen, ok := ingestFreshSeenAt(*fallbackLastSeen, now); ok {
+			return "online", iso(seen)
+		}
 		return "offline", iso(*fallbackLastSeen)
 	}
 	return "offline", nil
@@ -110,6 +115,52 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	}
 
 	now := time.Now().UTC()
+
+	// Ringkasan modul gateway baterai — kartu di halaman Perangkat menampilkan
+	// SOC/daya/tegangan agregat karena gateway tidak punya baris di tabel readings.
+	type batAgg struct {
+		onCnt, totCnt              int
+		avgV, sumW, avgSoc, avgSoh float64
+	}
+	batAggMap := map[string]batAgg{}
+	batIDs := make([]string, 0)
+	for _, d := range devices {
+		if d.DeviceType == "battery" {
+			batIDs = append(batIDs, d.ID)
+		}
+	}
+	if len(batIDs) > 0 {
+		cutoff := now.Add(-60 * time.Second)
+		br, qerr := s.Pool.Query(ctx,
+			`SELECT m.device_id,
+			        COUNT(*) FILTER (WHERE l.online AND l.last_seen_at >= $2),
+			        COUNT(*),
+			        COALESCE(AVG(l.pack_v)  FILTER (WHERE l.online AND l.last_seen_at >= $2), 0),
+			        COALESCE(SUM(l.power_w) FILTER (WHERE l.online AND l.last_seen_at >= $2), 0),
+			        COALESCE(AVG(l.soc)     FILTER (WHERE l.online AND l.last_seen_at >= $2), 0),
+			        COALESCE(AVG(l.soh)     FILTER (WHERE l.online AND l.last_seen_at >= $2), 0)
+			 FROM battery_modules m
+			 LEFT JOIN battery_latest l ON l.module_id = m.id
+			 WHERE m.device_id = ANY($1) AND m.is_active = true
+			 GROUP BY m.device_id`, batIDs, cutoff)
+		if qerr != nil {
+			return nil, errDB(qerr)
+		}
+		for br.Next() {
+			var id string
+			var a batAgg
+			if serr := br.Scan(&id, &a.onCnt, &a.totCnt, &a.avgV, &a.sumW, &a.avgSoc, &a.avgSoh); serr != nil {
+				br.Close()
+				return nil, errDB(serr)
+			}
+			batAggMap[id] = a
+		}
+		br.Close()
+		if err := br.Err(); err != nil {
+			return nil, errDB(err)
+		}
+	}
+
 	out := make([]any, 0, len(devices))
 	tokenMask := "pb_" + strings.Repeat("\u2022", 32)
 	for _, d := range devices {
@@ -123,6 +174,19 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		if hasLatest {
 			latestAny = latestJSON(l.ts, l.pvW, l.pv1W, l.pv2W, l.loadW, l.battW, l.soc, l.gridW, l.tempC, l.roomTempC)
 		}
+		var batAny any
+		if d.DeviceType == "battery" {
+			if a, ok := batAggMap[d.ID]; ok {
+				batAny = Obj{
+					"onlineCount": a.onCnt,
+					"moduleCount": a.totCnt,
+					"avgV":        math.Round(a.avgV*100) / 100,
+					"powerW":      jsRound(a.sumW),
+					"avgSoc":      math.Round(a.avgSoc*10) / 10,
+					"avgSoh":      math.Round(a.avgSoh*10) / 10,
+				}
+			}
+		}
 		out = append(out, Obj{
 			"id": d.ID, "name": d.Name, "serial": d.Serial, "profileKey": d.ProfileKey,
 			"deviceType": d.DeviceType, "parentDeviceId": d.ParentDeviceID, "expectedModules": d.ExpectedModules,
@@ -134,6 +198,7 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 			"owner":      devOwnerObj(d),
 			"access":     deviceAccessObj(d, now),
 			"latest":     latestAny,
+			"battery":    batAny,
 		})
 	}
 	return resOk(Obj{"devices": out}), nil

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BatteryCharging, RefreshCw, AlertTriangle, CheckCircle2, Edit3, Repeat,
-  Download, Send, Activity, Thermometer, ShieldAlert, HeartPulse,
+  Download, Send, Activity, Thermometer, ShieldAlert, HeartPulse, BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   apiGet, apiPatch, apiPost, cn, fmtClock, fmtDateTime, timeAgo,
-  type BatteryAlarmEvent, type BatteryHealthData, type BatteryModuleRow,
+  type BatteryAlarmEvent, type BatteryAlarmDoc, type BatteryHealthData,
+  type BatteryModuleRow, type BatteryRegisterGuide,
 } from '@/lib/api';
 import { useApp } from '@/lib/store';
 import { ActionButton } from '@/components/hairline/action-button';
@@ -69,6 +70,19 @@ const GRADE_STYLE: Record<string, string> = {
   kritis: 'border-rose-500/50 text-rose-400 bg-rose-500/10',
 };
 
+const PROTOCOL_LABEL: Record<string, string> = {
+  mode: 'Mode',
+  fc: 'Function Code',
+  serial: 'Serial',
+  bus: 'Bus',
+  slaves: 'Alamat Slave',
+  pollRate: 'Rate Polling',
+};
+
+function statusRegAddr(status: number): string {
+  return '0x' + (0x0668 + (status - 1) * 0x10).toString(16).toUpperCase().padStart(4, '0');
+}
+
 // Pembagian sel menjadi N kelompok kira-kira sama besar (suhu sensor mengawasi sekelompok sel).
 // Contoh: 15 sel, 4 sensor -> [0-3], [4-7], [8-10], [11-14] (indeks inklusif).
 function tempGroups(nCells: number, nTemps: number): Array<[number, number]> {
@@ -111,7 +125,7 @@ export function BatteryPage() {
 
   const [dash, setDash] = useState<GatewayDashboardRes | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'modules' | 'energy' | 'alarms'>('modules');
+  const [tab, setTab] = useState<'modules' | 'energy' | 'alarms' | 'guide'>('modules');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
 
   // History state
@@ -145,6 +159,17 @@ export function BatteryPage() {
   const [alarms, setAlarms] = useState<BatteryAlarmEvent[]>([]);
   const [alarmStatus, setAlarmStatus] = useState<'all' | 'active' | 'cleared'>('all');
   const [alarmModuleFilter, setAlarmModuleFilter] = useState<string>('');
+
+  // Panduan register (dimuat malas saat tab dibuka)
+  const [guide, setGuide] = useState<BatteryRegisterGuide | null>(null);
+  useEffect(() => {
+    if (tab !== 'guide' || guide) return;
+    apiGet<BatteryRegisterGuide>('/api/battery/register-guide')
+      .then(setGuide)
+      .catch(() => {
+        // biarkan kosong; tab tetap tampil tanpa data
+      });
+  }, [tab, guide]);
 
   // Monthly report state
   const [reportMonth, setReportMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
@@ -446,6 +471,7 @@ export function BatteryPage() {
             { value: 'modules', label: 'Modul & Detail Sel', icon: <BatteryCharging className="size-3.5" /> },
             { value: 'energy', label: 'Energi Harian & Laporan', icon: <Activity className="size-3.5" /> },
             { value: 'alarms', label: 'Log Alarm', icon: <AlertTriangle className="size-3.5" /> },
+            { value: 'guide', label: 'Panduan Register', icon: <BookOpen className="size-3.5" /> },
           ]}
         />
       </div>
@@ -968,6 +994,117 @@ export function BatteryPage() {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB 4: PANDUAN REGISTER */}
+      {tab === 'guide' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
+            <div className="flex items-center gap-2">
+              <BookOpen className="size-4 text-primary" />
+              <h3 className="text-sm font-bold">Panduan Register BMS (ZTE ZXESM R311)</h3>
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Semua data baterai dibaca gateway ESP32 dari bus RS485 lewat Modbus RTU. Tabel di bawah adalah acuan
+              lengkap alamat register, skala, dan satuan yang dipetakan ke dashboard.
+            </p>
+            {guide && (
+              <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3 lg:grid-cols-6">
+                {Object.entries(guide.protocol).map(([k, v]) => (
+                  <div key={k} className="rounded-xl border border-border/60 bg-background/40 p-2.5">
+                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{PROTOCOL_LABEL[k] ?? k}</div>
+                    <div className="mt-0.5 font-medium">{v}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
+            <h3 className="text-sm font-bold">Tabel Register Real-time</h3>
+            {!guide ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">Memuat…</div>
+            ) : (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-border/60 text-left text-muted-foreground">
+                      <th className="py-2 pr-3">Alamat</th>
+                      <th className="py-2 pr-3">Jml</th>
+                      <th className="py-2 pr-3">Register</th>
+                      <th className="py-2 pr-3">Skala</th>
+                      <th className="py-2 pr-3">Satuan</th>
+                      <th className="py-2 pr-3">Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guide.registers.map((rg) => (
+                      <tr key={rg.addr} className="border-b border-border/40">
+                        <td className="py-2 pr-3 font-mono">{rg.addr}</td>
+                        <td className="py-2 pr-3">{rg.count}</td>
+                        <td className="py-2 pr-3 font-medium">{rg.name}</td>
+                        <td className="py-2 pr-3 font-mono">{rg.scale}</td>
+                        <td className="py-2 pr-3">{rg.unit}</td>
+                        <td className="py-2 pr-3 text-muted-foreground">{rg.desc}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
+            <h3 className="text-sm font-bold">Katalog Alarm &amp; Proteksi (Register Status 1–9)</h3>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Setiap register status berisi 16 bit; bit = 1 berarti aktif. <b>Alarm</b> = peringatan (masih beroperasi);
+              <b> Proteksi</b> = BMS memutus kontaktor (kritis).
+            </p>
+            {!guide ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">Memuat…</div>
+            ) : (
+              <div className="mt-2 max-h-[30rem] overflow-auto rounded-xl border border-border/50">
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 z-10 bg-card">
+                    <tr className="border-b border-border/60 text-left text-muted-foreground">
+                      <th className="py-2 pr-3">Register</th>
+                      <th className="py-2 pr-3">Alamat</th>
+                      <th className="py-2 pr-3">Bit</th>
+                      <th className="py-2 pr-3">Kode</th>
+                      <th className="py-2 pr-3">Nama</th>
+                      <th className="py-2 pr-3">Tipe</th>
+                      <th className="py-2 pr-3">Level</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guide.alarmCatalog.map((a) => (
+                      <tr key={a.code} className="border-b border-border/40">
+                        <td className="py-2 pr-3">Status {a.status}</td>
+                        <td className="py-2 pr-3 font-mono">{statusRegAddr(a.status)}</td>
+                        <td className="py-2 pr-3 font-mono">b{a.bit}</td>
+                        <td className="py-2 pr-3 font-mono">{a.code}</td>
+                        <td className="py-2 pr-3 font-medium">{a.name}</td>
+                        <td className="py-2 pr-3">{a.kind === 'protection' ? 'Proteksi' : 'Alarm'}</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={cn(
+                              'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                              a.severity === 'critical'
+                                ? 'border-rose-500/40 bg-rose-500/10 text-rose-400'
+                                : 'border-amber-500/40 bg-amber-500/10 text-amber-400',
+                            )}
+                          >
+                            {a.severity === 'critical' ? 'Kritis' : 'Waspada'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

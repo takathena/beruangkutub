@@ -68,6 +68,7 @@ func buildRouter(s *AppState) http.Handler {
 	mux.HandleFunc("POST /api/battery/modules/{id}/replace", h(replaceBatteryModuleHandler))
 	mux.HandleFunc("GET /api/battery/modules/{id}/health", h(batteryModuleHealthHandler))
 	mux.HandleFunc("GET /api/battery/alarms", h(batteryAlarmsHandler))
+	mux.HandleFunc("GET /api/battery/register-guide", h(batteryRegisterGuideHandler))
 	mux.HandleFunc("POST /api/battery/gateways/{id}/recalibrate", h(recalibrateBatteryGatewayHandler))
 	mux.HandleFunc("GET /api/battery/reports", h(batteryReportsHandler))
 	mux.HandleFunc("GET /api/battery/export", h(batteryExportCsvHandler))
