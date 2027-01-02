@@ -45,6 +45,7 @@ type DeviceFull struct {
 	DeviceType      string
 	ParentDeviceID  *string
 	ExpectedModules int
+	RatedW          int
 	Location        *string
 	Lat             *float64
 	Lon             *float64
@@ -272,7 +273,7 @@ func parseAnyJSON(s string) any {
 }
 
 const deviceSelect = `SELECT
-     d.id, d.name, d.serial, d.profile_key, d.device_type, d.parent_device_id, d.expected_modules,
+     d.id, d.name, d.serial, d.profile_key, d.device_type, d.parent_device_id, d.expected_modules, d.rated_w,
      d.location, d.lat, d.lon, d.loc_key, d.image_url,
      d.owner_user_id, d.status, d.is_disabled, d.expires_at, d.last_seen_at,
      d.created_at,
@@ -284,7 +285,7 @@ func scanDeviceFull(row pgx.Row) (*DeviceFull, error) {
 	var d DeviceFull
 	var oID, oName, oEmail *string
 	err := row.Scan(
-		&d.ID, &d.Name, &d.Serial, &d.ProfileKey, &d.DeviceType, &d.ParentDeviceID, &d.ExpectedModules,
+		&d.ID, &d.Name, &d.Serial, &d.ProfileKey, &d.DeviceType, &d.ParentDeviceID, &d.ExpectedModules, &d.RatedW,
 		&d.Location, &d.Lat, &d.Lon, &d.LocKey, &d.ImageURL,
 		&d.OwnerUserID, &d.Status, &d.IsDisabled, &d.ExpiresAt, &d.LastSeenAt,
 		&d.CreatedAt,

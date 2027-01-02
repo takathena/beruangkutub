@@ -36,6 +36,7 @@ func admDeviceJSON(d *DeviceFull, now time.Time) any {
 	return Obj{
 		"id": d.ID, "name": d.Name, "serial": d.Serial, "profileKey": d.ProfileKey,
 		"deviceType": d.DeviceType, "parentDeviceId": d.ParentDeviceID, "expectedModules": d.ExpectedModules,
+		"ratedW": d.RatedW,
 		"location": d.Location, "lat": d.Lat, "lon": d.Lon, "imageUrl": d.ImageURL,
 		"status":     d.Status,
 		"lastSeenAt": lastSeen,
@@ -273,13 +274,23 @@ func admOnboardHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj) (*R
 		expiresAt = &t
 	}
 
+	// Daya rating inverter (watt), opsional — dipakai untuk % beban vs rating di dashboard.
+	ratedW := 0
+	if rwF, ok := jFloat(b, "ratedW"); ok {
+		rw := int(rwF)
+		if rw < 0 || rw > 10000000 {
+			return nil, errBad("invalid_rated_w")
+		}
+		ratedW = rw
+	}
+
 	token := genDeviceToken()
 	deviceID := genID()
 	if _, err := s.Pool.Exec(ctx,
-		`INSERT INTO devices (id, name, serial, token_hash, token_enc, profile_key, device_type, parent_device_id, expected_modules, location, lat, lon, loc_key, owner_user_id, status, is_disabled, expires_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'offline',false,$15)`,
+		`INSERT INTO devices (id, name, serial, token_hash, token_enc, profile_key, device_type, parent_device_id, expected_modules, rated_w, location, lat, lon, loc_key, owner_user_id, status, is_disabled, expires_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'offline',false,$16)`,
 		deviceID, name, ptrVal(serial), sha256Hex(token), encryptToken(s.Cfg.AppSecret, token),
-		profileKey, profType, ptrVal(parentID), expectedModules, ptrVal(location), ptrVal(lat), ptrVal(lon), ptrVal(lk), ptrVal(owner), ptrVal(expiresAt)); err != nil {
+		profileKey, profType, ptrVal(parentID), expectedModules, ratedW, ptrVal(location), ptrVal(lat), ptrVal(lon), ptrVal(lk), ptrVal(owner), ptrVal(expiresAt)); err != nil {
 		return nil, errDB(err)
 	}
 	_, _ = s.Pool.Exec(ctx, "INSERT INTO device_settings (device_id, values) VALUES ($1, '{}')", deviceID)
@@ -462,6 +473,14 @@ func admUpdateDeviceHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj
 		}
 		expectedModules = em
 	}
+	ratedW := dev.RatedW
+	if rwF, ok := jFloat(b, "ratedW"); ok {
+		rw := int(rwF)
+		if rw < 0 || rw > 10000000 {
+			return nil, errBad("invalid_rated_w")
+		}
+		ratedW = rw
+	}
 	parentID := dev.ParentDeviceID
 	if _, hasParent := b["parentDeviceId"]; hasParent && dev.DeviceType == "battery" {
 		p := strings.TrimSpace(jStr(b, "parentDeviceId"))
@@ -481,8 +500,8 @@ func admUpdateDeviceHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj
 			parentID = &p
 		}
 	}
-	if _, err := s.Pool.Exec(ctx, "UPDATE devices SET name = $2, serial = $3, profile_key = $4, expected_modules = $5, parent_device_id = $6 WHERE id = $1",
-		deviceID, name, ptrVal(serial), profile, expectedModules, ptrVal(parentID)); err != nil {
+	if _, err := s.Pool.Exec(ctx, "UPDATE devices SET name = $2, serial = $3, profile_key = $4, expected_modules = $5, parent_device_id = $6, rated_w = $7 WHERE id = $1",
+		deviceID, name, ptrVal(serial), profile, expectedModules, ptrVal(parentID), ratedW); err != nil {
 		return nil, errDB(err)
 	}
 	admAudit(ctx, s, admin.ID, &deviceID, "device_update", &name, nil, &profile, nil, nil)

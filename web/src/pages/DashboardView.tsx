@@ -62,6 +62,9 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
   const view = data && data.device.id === selectedDeviceId ? data : null;
   const n = view?.now ?? null;
   const today = view?.today ?? { pvKwh: 0, loadKwh: 0, battChargeKwh: 0, battDischargeKwh: 0, gridImportKwh: 0, hematKwh: 0 };
+  const ratedW = view?.device.ratedW ?? 0;
+  const loadPct = ratedW > 0 && n ? ((n.loadW ?? 0) / ratedW) * 100 : null;
+  const ratedKwStr = ratedW > 0 ? (ratedW / 1000).toFixed(ratedW % 1000 === 0 ? 0 : 1) : '';
   const rate = view?.rate || 1444.7;
   const online = !!view && view.device.status === 'online' && !!n;
   const latestTs = n?.ts ?? view?.device.lastSeenAt ?? null;
@@ -179,7 +182,11 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         showSecondary={!showLive}
         headerRight={<ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/75 shrink-0" />}
         onToggle={() => setShowLive((v) => !v)}
-        primary={{ label: 'Beban', value: fmtW(n?.loadW ?? 0), unit: 'W', sub: `${fmtKwh(today.loadKwh)} kWh hari ini` }}
+        primary={{
+          label: 'Beban', value: fmtW(n?.loadW ?? 0), unit: 'W',
+          sub: `${fmtKwh(today.loadKwh)} kWh hari ini`,
+          subAccent: loadPct != null ? `${loadPct.toFixed(1)}% dari rating ${ratedKwStr} kW` : undefined,
+        }}
         secondary={{ label: 'Beban hari ini', value: fmtKwh(today.loadKwh), unit: 'kWh', sub: `${fmtW(n?.loadW ?? 0)} W saat ini` }}
       />
       <ToggleMetricCard

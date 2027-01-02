@@ -190,6 +190,7 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		out = append(out, Obj{
 			"id": d.ID, "name": d.Name, "serial": d.Serial, "profileKey": d.ProfileKey,
 			"deviceType": d.DeviceType, "parentDeviceId": d.ParentDeviceID, "expectedModules": d.ExpectedModules,
+			"ratedW":          d.RatedW,
 			"tokenMask": tokenMask,
 			"location":  d.Location, "lat": d.Lat, "lon": d.Lon, "imageUrl": d.ImageURL,
 			"status":     status,
@@ -530,6 +531,7 @@ func dashboardHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		"device": Obj{
 			"id": device.ID, "name": device.Name, "serial": device.Serial, "profileKey": device.ProfileKey,
 			"deviceType": device.DeviceType, "parentDeviceId": device.ParentDeviceID, "expectedModules": device.ExpectedModules,
+			"ratedW": device.RatedW,
 			"location": device.Location, "lat": device.Lat, "lon": device.Lon, "imageUrl": device.ImageURL,
 			"status": devStatus, "lastSeenAt": lastSeenAny, "createdAt": iso(device.CreatedAt),
 			"owner": devOwnerObj(device), "access": deviceAccessObj(device, now), "latest": latestAny,

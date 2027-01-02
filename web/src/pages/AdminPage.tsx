@@ -99,11 +99,15 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
   const [obLat, setObLat] = useState("");
   const [obLon, setObLon] = useState("");
   const [obActiveDays, setObActiveDays] = useState("30");
+  const [obRatedW, setObRatedW] = useState("");
   const [createdToken, setCreatedToken] = useState<{ id: string; name: string; token: string; deviceType: string } | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
 
   // Perpanjang per device (map deviceId -> manual days input)
   const [extendDaysMap, setExtendDaysMap] = useState<Record<string, string>>({});
+
+  // Daya rating inverter per device (map deviceId -> input watt)
+  const [ratedWMap, setRatedWMap] = useState<Record<string, string>>({});
 
   // Create user
   const [newUserName, setNewUserName] = useState("");
@@ -211,6 +215,14 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
       body.expectedModules = em;
       if (obParentId) body.parentDeviceId = obParentId;
     }
+    if (obDeviceType === "inverter" && obRatedW.trim() !== "") {
+      const rw = Math.floor(Number(obRatedW));
+      if (!Number.isFinite(rw) || rw <= 0) {
+        toast.error("Daya rating (W) harus berupa angka positif.");
+        throw new Error("bad_rated_w");
+      }
+      body.ratedW = rw;
+    }
     if (obLat.trim() && obLon.trim()) {
       body.lat = Number(obLat);
       body.lon = Number(obLon);
@@ -222,6 +234,7 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
     setCreatedToken({ id: res.device.id, name: res.device.name, token: res.token, deviceType: res.device.deviceType || obDeviceType });
     setObName("");
     setObSerial("");
+    setObRatedW("");
     toast.success(`Perangkat "${res.device.name}" dibuat.`);
     await Promise.all([loadBootstrap(), refreshOverview()]);
   };
@@ -239,6 +252,22 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
       await Promise.all([loadBootstrap(), refreshOverview()]);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal memperpanjang.");
+    }
+  };
+
+  const saveRatedW = async (deviceId: string, deviceName: string) => {
+    const raw = (ratedWMap[deviceId] ?? "").trim();
+    const rw = raw === "" ? 0 : Math.floor(Number(raw));
+    if (!Number.isFinite(rw) || rw < 0) {
+      toast.error("Daya rating harus berupa angka Watt positif (kosongkan untuk menghapus).");
+      return;
+    }
+    try {
+      await apiPost("/api/admin", { action: "update-device", deviceId, ratedW: rw });
+      toast.success(rw > 0 ? `Daya rating "${deviceName}" diset ke ${rw} W.` : `Daya rating "${deviceName}" dihapus.`);
+      await Promise.all([loadBootstrap(), refreshOverview()]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal menyimpan rating.");
     }
   };
 
@@ -534,6 +563,21 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                 </div>
               </>
             )}
+            {obDeviceType === "inverter" && (
+              <div>
+                <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">
+                  Daya Rating Inverter (Watt) — opsional
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={obRatedW}
+                  onChange={(e) => setObRatedW(e.target.value)}
+                  placeholder="6000"
+                  className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[13px] stat-num"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">
                 Masa Aktif (Hari) — kosongkan = tanpa batas
@@ -724,6 +768,29 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                       </span>
                     )}
                   </div>
+
+                  {/* Daya rating inverter (W) — untuk % beban vs rating di dashboard */}
+                  {d.deviceType !== "battery" && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)]">
+                      <span className="text-[11.5px] text-[var(--muted-foreground)]">
+                        Daya rating (Watt):
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={ratedWMap[d.id] ?? (d.ratedW ? String(d.ratedW) : "")}
+                        onChange={(e) => setRatedWMap((m) => ({ ...m, [d.id]: e.target.value }))}
+                        placeholder="6000"
+                        className="w-24 h-8 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] stat-num"
+                      />
+                      <button
+                        onClick={() => saveRatedW(d.id, d.name)}
+                        className="px-3 h-8 rounded-lg bg-[var(--foreground)] text-[var(--background)] text-[11.5px] font-medium"
+                      >
+                        Simpan Rating
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })

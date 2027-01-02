@@ -107,6 +107,8 @@ export interface DeviceRow {
   deviceType?: 'inverter' | 'battery';
   parentDeviceId?: string | null;
   expectedModules?: number;
+  /** Daya rating perangkat (Watt), mis. inverter 6000. 0 = belum diset. */
+  ratedW?: number;
   tokenMask: string;
   location: string | null;
   lat: number | null;
