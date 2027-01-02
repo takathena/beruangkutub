@@ -74,12 +74,13 @@ func runMigrations(ctx context.Context, pool *pgxpool.Pool) {
 func seedMaster(ctx context.Context, pool *pgxpool.Pool) {
 	// 1. Seed profil inverter bawaan dari folder profiles/
 	type profMeta struct {
-		key, vendor, model, desc, file string
+		key, vendor, model, desc, file, devType string
 	}
 	items := []profMeta{
-		{"growatt-spf-5000-es", "Growatt", "SPF 5000 ES", "Growatt off-grid hybrid 5 kW", "profiles/growatt-spf-5000-es.json"},
-		{"growatt-spf-6000-plus", "Growatt", "SPF 6000 Plus", "Growatt 6 kW dual MPPT", "profiles/growatt-spf-6000-plus.json"},
-		{"deye-sun-6k-og03", "Deye", "SUN-6.6K-OG03LP1-EU-AM2", "Deye single-phase 6.6 kW hybrid", "profiles/deye-sun-6k-og03.json"},
+		{"growatt-spf-5000-es", "Growatt", "SPF 5000 ES", "Growatt off-grid hybrid 5 kW", "profiles/growatt-spf-5000-es.json", "inverter"},
+		{"growatt-spf-6000-plus", "Growatt", "SPF 6000 Plus", "Growatt 6 kW dual MPPT", "profiles/growatt-spf-6000-plus.json", "inverter"},
+		{"deye-sun-6k-og03", "Deye", "SUN-6.6K-OG03LP1-EU-AM2", "Deye single-phase 6.6 kW hybrid", "profiles/deye-sun-6k-og03.json", "inverter"},
+		{"zte-r311-bus", "ZTE", "ZXESM R311", "ZTE ZXESM R311 LFP 48V 15S Battery Bus (Read-Only)", "profiles/zte-r311-bus.json", "battery"},
 	}
 	exeDir := "."
 	if exe, err := os.Executable(); err == nil {
@@ -104,21 +105,29 @@ func seedMaster(ctx context.Context, pool *pgxpool.Pool) {
 		mB, _ := json.Marshal(doc["metrics"])
 		dB, _ := json.Marshal(doc["decoder"])
 		_, _ = pool.Exec(ctx,
-			`INSERT INTO profiles (key, vendor, model, protocol, baudrate, description, writable_json, metrics_json, decoder_json)
-			 VALUES ($1,$2,$3,'modbus-rtu',9600,$4,$5,$6,$7)
+			`INSERT INTO profiles (key, vendor, model, device_type, protocol, baudrate, description, writable_json, metrics_json, decoder_json)
+			 VALUES ($1,$2,$3,$4,'modbus-rtu',9600,$5,$6,$7,$8)
 			 ON CONFLICT (key) DO UPDATE SET
-			   vendor = EXCLUDED.vendor, model = EXCLUDED.model, description = EXCLUDED.description,
+			   vendor = EXCLUDED.vendor, model = EXCLUDED.model, device_type = EXCLUDED.device_type, description = EXCLUDED.description,
 			   writable_json = EXCLUDED.writable_json, metrics_json = EXCLUDED.metrics_json, decoder_json = EXCLUDED.decoder_json`,
-			it.key, it.vendor, it.model, it.desc, string(wB), string(mB), string(dB))
+			it.key, it.vendor, it.model, it.devType, it.desc, string(wB), string(mB), string(dB))
 	}
 
 	// 2. Pastikan ada 1 user admin awal jika tabel users masih kosong
 	cnt, err := queryCount(ctx, pool, "SELECT COUNT(1) FROM users")
 	if err == nil && cnt == 0 {
+		adminEmail := strings.TrimSpace(os.Getenv("ADMIN_EMAIL"))
+		if adminEmail == "" {
+			adminEmail = "owner@polarbear.id"
+		}
+		adminPass := os.Getenv("ADMIN_PASSWORD")
+		if adminPass == "" {
+			adminPass = "polarbear123"
+		}
 		if _, err := pool.Exec(ctx,
-			"INSERT INTO users (id, name, email, password_hash, role, locale, rate_rp_per_kwh) VALUES ($1,'Owner BeruangKutub','owner@polarbear.id',$2,'admin','id',1444.7)",
-			genID(), hashPassword("polarbear123")); err == nil {
-			log.Printf("[seed] admin awal dibuat: owner@polarbear.id / polarbear123")
+			"INSERT INTO users (id, name, email, password_hash, role, locale, rate_rp_per_kwh) VALUES ($1,'Owner BeruangKutub',$2,$3,'admin','id',1444.7)",
+			genID(), adminEmail, hashPassword(adminPass)); err == nil {
+			log.Printf("[seed] admin awal dibuat: %s", adminEmail)
 		}
 	}
 }

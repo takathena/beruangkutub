@@ -243,6 +243,8 @@ func ingestInner(s *AppState, ctx context.Context, token string, body Obj) Inges
 		faultF := math.Max(jsRound(ingVF64(body, "fault", 0.0)), 0)
 		r = DerivedReading{
 			PvW:   ingVF64(body, "pvW", 0.0),
+			Pv1W:  ingVF64(body, "pv1W", 0.0),
+			Pv2W:  ingVF64(body, "pv2W", 0.0),
 			LoadW: ingVF64(body, "loadW", 0.0),
 			BattW: ingVF64(body, "battW", 0.0),
 			Soc:   clamp(ingVF64(body, "soc", 50.0), 0.0, 100.0),
@@ -292,12 +294,12 @@ func ingestInner(s *AppState, ctx context.Context, token string, body Obj) Inges
 	var returnedID string
 	err = s.Pool.QueryRow(ctx,
 		"INSERT INTO readings "+
-			"(id, device_id, ts, ts_source, pv_w, load_w, batt_w, soc, grid_w, grid_v, bat_v, temp_c, room_temp_c, fault, warning, "+
+			"(id, device_id, ts, ts_source, pv_w, pv1_w, pv2_w, load_w, batt_w, soc, grid_w, grid_v, bat_v, temp_c, room_temp_c, fault, warning, "+
 			"pv_wh, load_wh, batt_charge_wh, batt_discharge_wh, grid_import_wh) "+
-			"VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) "+
+			"VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) "+
 			"ON CONFLICT (device_id, ts) DO NOTHING RETURNING id",
 		readingID, deviceID, ts, tsSource,
-		fin(r.PvW), fin(r.LoadW), fin(r.BattW), fin(r.Soc), fin(r.GridW),
+		fin(r.PvW), fin(r.Pv1W), fin(r.Pv2W), fin(r.LoadW), fin(r.BattW), fin(r.Soc), fin(r.GridW),
 		fin(r.GridV), fin(r.BatV), fin(r.TempC), ptrVal(roomTempC),
 		int32(r.Fault), int32(r.Warning),
 		pvWh, loadWh, battChargeWh, battDischargeWh, gridImportWh).Scan(&returnedID)
@@ -380,7 +382,8 @@ func ingestInner(s *AppState, ctx context.Context, token string, body Obj) Inges
 	if ownerID != nil {
 		webhookEnqueue(ctx, s, *ownerID, whEvReading, Obj{
 			"event": whEvReading, "deviceId": deviceID, "deviceName": deviceName, "ts": iso(ts),
-			"pvW": round2(r.PvW), "loadW": round2(r.LoadW), "battW": round2(r.BattW),
+			"pvW": round2(r.PvW), "pv1W": round2(r.Pv1W), "pv2W": round2(r.Pv2W),
+			"loadW": round2(r.LoadW), "battW": round2(r.BattW),
 			"soc": round2(r.Soc), "gridW": round2(r.GridW), "tempC": round2(r.TempC),
 			"roomTempC": ptrVal(roomTempC), "fault": r.Fault,
 		})

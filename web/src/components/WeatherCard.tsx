@@ -26,7 +26,7 @@ function conditionIconKey(c: string): 'clear' | 'partly' | 'cloudy' | 'rain' {
 }
 
 function BmkgGif({ slug, bucket, small = false }: { slug: string; bucket: string; small?: boolean }) {
-  const candidates = [`/weather/${slug}.gif`, `/weather/${bucket}.gif`];
+  const candidates = [`/weather/${slug}.webp`, `/weather/${bucket}.webp`];
   const [idx, setIdx] = useState(0);
   useEffect(() => { setIdx(0); }, [slug, bucket]);
 

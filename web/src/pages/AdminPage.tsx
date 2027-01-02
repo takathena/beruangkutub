@@ -88,15 +88,18 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
   const [auditFilter, setAuditFilter] = useState("");
 
   // Form Onboarding Perangkat (input hari manual)
+  const [obDeviceType, setObDeviceType] = useState<"inverter" | "battery">("inverter");
   const [obName, setObName] = useState("");
   const [obSerial, setObSerial] = useState("");
   const [obOwnerId, setObOwnerId] = useState("");
   const [obProfileKey, setObProfileKey] = useState(profiles[0]?.key || "");
+  const [obExpectedModules, setObExpectedModules] = useState("4");
+  const [obParentId, setObParentId] = useState("");
   const [obLocation, setObLocation] = useState("");
   const [obLat, setObLat] = useState("");
   const [obLon, setObLon] = useState("");
   const [obActiveDays, setObActiveDays] = useState("30");
-  const [createdToken, setCreatedToken] = useState<{ name: string; token: string } | null>(null);
+  const [createdToken, setCreatedToken] = useState<{ id: string; name: string; token: string; deviceType: string } | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
 
   // Perpanjang per device (map deviceId -> manual days input)
@@ -192,21 +195,31 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
 
     const body: Record<string, unknown> = {
       action: "onboard",
+      deviceType: obDeviceType,
       name: obName.trim(),
       serial: obSerial.trim(),
       profileKey: obProfileKey,
       ownerUserId: obOwnerId || undefined,
       location: obLocation.trim() || "Indonesia",
     };
+    if (obDeviceType === "battery") {
+      const em = Math.floor(Number(obExpectedModules));
+      if (!Number.isFinite(em) || em < 1 || em > 25) {
+        toast.error("Jumlah modul yang diharapkan harus 1–25.");
+        throw new Error("bad_expected_modules");
+      }
+      body.expectedModules = em;
+      if (obParentId) body.parentDeviceId = obParentId;
+    }
     if (obLat.trim() && obLon.trim()) {
       body.lat = Number(obLat);
       body.lon = Number(obLon);
     }
     if (daysNum > 0) body.activeDays = daysNum;
 
-    const res = await apiPost<{ device: { id: string; name: string }; token: string }>("/api/admin", body);
+    const res = await apiPost<{ device: { id: string; name: string; deviceType?: string }; token: string }>("/api/admin", body);
 
-    setCreatedToken({ name: res.device.name, token: res.token });
+    setCreatedToken({ id: res.device.id, name: res.device.name, token: res.token, deviceType: res.device.deviceType || obDeviceType });
     setObName("");
     setObSerial("");
     toast.success(`Perangkat "${res.device.name}" dibuat.`);
@@ -465,14 +478,62 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Profil Inverter</label>
+              <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Jenis Perangkat</label>
+              <UiSelect
+                value={obDeviceType}
+                onChange={(v) => {
+                  const dt = v as "inverter" | "battery";
+                  setObDeviceType(dt);
+                  const first = profiles.find((p) => (p.deviceType || "inverter") === dt);
+                  if (first) setObProfileKey(first.key);
+                }}
+                className="h-9 text-[13px]"
+                options={[
+                  { value: "inverter", label: "Inverter" },
+                  { value: "battery", label: "Baterai" },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Profil {obDeviceType === "battery" ? "Baterai" : "Inverter"}</label>
               <UiSelect
                 value={obProfileKey}
                 onChange={setObProfileKey}
                 className="h-9 text-[13px]"
-                options={profiles.map((p) => ({ value: p.key, label: `${p.vendor} — ${p.model}` }))}
+                options={profiles
+                  .filter((p) => (p.deviceType || "inverter") === obDeviceType)
+                  .map((p) => ({ value: p.key, label: `${p.vendor} — ${p.model}` }))}
               />
             </div>
+            {obDeviceType === "battery" && (
+              <>
+                <div>
+                  <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Jumlah Modul Diharapkan (1–25)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    value={obExpectedModules}
+                    onChange={(e) => setObExpectedModules(e.target.value)}
+                    className="w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[13px] stat-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">Inverter Induk (Parent — Opsional)</label>
+                  <UiSelect
+                    value={obParentId}
+                    onChange={setObParentId}
+                    className="h-9 text-[13px]"
+                    options={[
+                      { value: "", label: "Tanpa Parent (Berdiri Sendiri)" },
+                      ...devices
+                        .filter((d) => d.deviceType !== "battery" && (!obOwnerId || d.owner?.id === obOwnerId))
+                        .map((d) => ({ value: d.id, label: d.name })),
+                    ]}
+                  />
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-[11px] text-[var(--muted-foreground)] mb-1">
                 Masa Aktif (Hari) — kosongkan = tanpa batas
@@ -519,23 +580,39 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
 
           {createdToken && (
             <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2">
-              <div className="text-[12.5px] font-semibold text-emerald-500">
-                Token Perangkat "{createdToken.name}" (salin ke main.py ESP32):
-              </div>
-              <div className="flex items-center justify-between gap-2 bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-2">
-                <code className="font-mono text-[12px] break-all">{createdToken.token}</code>
-                <button
-                  onClick={() => {
-                    navigator.clipboard?.writeText(createdToken.token);
-                    setCopiedToken(true);
-                    setTimeout(() => setCopiedToken(false), 1800);
-                  }}
-                  className="px-2.5 py-1 rounded-md border border-[var(--border)] text-[11px] inline-flex items-center gap-1 shrink-0"
-                >
-                  {copiedToken ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
-                  Salin
-                </button>
-              </div>
+              {createdToken.deviceType === "battery" ? (
+                <>
+                  <div className="text-[12.5px] font-semibold text-emerald-500">
+                    Gateway Baterai "{createdToken.name}" siap! Unduh paket firmware + config.json (token otomatis tersemat):
+                  </div>
+                  <a
+                    href={`/api/admin/devices/${createdToken.id}/package`}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-black hover:bg-emerald-400"
+                  >
+                    Unduh Paket (.zip)
+                  </a>
+                </>
+              ) : (
+                <>
+                  <div className="text-[12.5px] font-semibold text-emerald-500">
+                    Token Perangkat "{createdToken.name}" (salin ke main.py ESP32):
+                  </div>
+                  <div className="flex items-center justify-between gap-2 bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-2">
+                    <code className="font-mono text-[12px] break-all">{createdToken.token}</code>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard?.writeText(createdToken.token);
+                        setCopiedToken(true);
+                        setTimeout(() => setCopiedToken(false), 1800);
+                      }}
+                      className="px-2.5 py-1 rounded-md border border-[var(--border)] text-[11px] inline-flex items-center gap-1 shrink-0"
+                    >
+                      {copiedToken ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+                      Salin
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -594,6 +671,14 @@ export function AdminPage({ viewport }: { viewport: ViewportMode }) {
                         options={users.map((u) => ({ value: u.id, label: u.name }))}
                       />
 
+                      {d.deviceType === "battery" && (
+                        <a
+                          href={`/api/admin/devices/${d.id}/package`}
+                          className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-emerald-500/40 text-emerald-400 text-[11.5px] hover:bg-emerald-500/10"
+                        >
+                          Unduh Paket
+                        </a>
+                      )}
                       <button
                         onClick={() => toggleDevice(d.id)}
                         className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border text-[11.5px] ${

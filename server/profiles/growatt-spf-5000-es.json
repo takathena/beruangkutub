@@ -6,7 +6,7 @@
   "baudrate": 9600,
   "description": "Off-grid hybrid 5 kW. Baca/tulis Modbus RS485 tervalidasi di lapangan (v1.5).",
   "writable": [
-    { "id": "output_source_priority", "label": "Prioritas Sumber Output", "reg": 1, "options": ["SBU", "SOL", "UTI"], "danger": false, "dangerNote": "SOL = hanya PV; malam hari output mati." },
+    { "id": "output_source_priority", "label": "Prioritas Sumber Output", "reg": 1, "options": ["SBU", "SOL", "UTI", "SUB"], "danger": false, "dangerNote": "SOL = hanya PV; malam hari output mati. SUB = Smart Load (UTI jadi backup saat baterai lemah)." },
     { "id": "charger_source_priority", "label": "Prioritas Sumber Charger", "reg": 2, "options": ["PV first", "PV+Utility", "PV only"], "danger": false },
     { "id": "uti_out_start", "label": "Jam Mulai PLN (output)", "reg": 3, "min": 0, "max": 23, "step": 1, "scale": 1, "danger": false },
     { "id": "uti_out_end", "label": "Jam Selesai PLN (output)", "reg": 4, "min": 0, "max": 23, "step": 1, "scale": 1, "danger": false },

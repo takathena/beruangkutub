@@ -225,7 +225,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
         </span>
       </div>
       <div className="mx-auto mt-1 flex w-full max-w-[900px] flex-1 items-center">
-        <EnergyFlow online={online} pvW={n?.pvW ?? 0} loadW={n?.loadW ?? 0} battW={n?.battW ?? 0} soc={n?.soc ?? 0} gridW={n?.gridW ?? 0} />
+        <EnergyFlow online={online} pvW={n?.pvW ?? 0} pv1W={n?.pv1W ?? null} pv2W={n?.pv2W ?? null} loadW={n?.loadW ?? 0} battW={n?.battW ?? 0} soc={n?.soc ?? 0} gridW={n?.gridW ?? 0} />
       </div>
       <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-border/60 pt-3 text-center">
         <div>
@@ -347,6 +347,28 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
       )}
     </div>
   );
+
+  const childBatteriesCard = (view.childBatteries?.length ?? 0) > 0 ? (
+    <div className="pb-card p-4 md:p-5">
+      <div className="flex items-center justify-between mb-3">
+        <div className="text-sm font-semibold">Baterai Terhubung</div>
+        <button type="button" onClick={() => setView('battery')} className="text-xs font-medium text-energy hover:underline">
+          Buka Menu Baterai →
+        </button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {view.childBatteries!.map((cb) => (
+          <div key={cb.id} onClick={() => setView('battery')} className="cursor-pointer rounded-xl border border-border/60 bg-background/40 p-3 hover:bg-muted/30">
+            <div className="text-xs font-bold">{cb.name}</div>
+            <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>{cb.onlineCount}/{cb.moduleCount} modul online</span>
+              <span className="font-semibold text-emerald-400">SOC {cb.avgSoc.toFixed(1)}%</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : null;
 
   const hematCard = (
     <div
@@ -484,6 +506,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
           {hematCard}
           {alertsCard}
         </div>
+        {childBatteriesCard}
         {chartCard}
       </div>
     );
@@ -500,6 +523,7 @@ export function DashboardView({ viewport }: { viewport: ViewportMode }) {
             {alertsCard}
             {hematCard}
           </div>
+          {childBatteriesCard}
         </div>
         <div className="flex flex-col gap-3">
           {monthSummaryCard}

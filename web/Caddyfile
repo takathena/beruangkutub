@@ -1,0 +1,17 @@
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy server:8080
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@no_cache not path /assets/* /flow/* /weather/*
+		header @no_cache Cache-Control "no-cache, no-store, must-revalidate"
+		try_files {path} /index.html
+		file_server
+	}
+}

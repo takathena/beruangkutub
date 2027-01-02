@@ -57,7 +57,22 @@ func buildRouter(s *AppState) http.Handler {
 
 	// Inti ESP32 & Telemetry
 	mux.HandleFunc("POST /api/ingest", h(ingestHandler))
+	mux.HandleFunc("POST /api/battery/ingest", h(batteryIngestHandler))
 	mux.HandleFunc("GET /api/device/config", h(deviceConfigHandler))
+
+	// Battery Monitoring (MVP, Fase 2, Fase 3 Health Score)
+	mux.HandleFunc("GET /api/battery/gateways", h(listBatteryGatewaysHandler))
+	mux.HandleFunc("GET /api/battery/dashboard", h(batteryDashboardHandler))
+	mux.HandleFunc("GET /api/battery/modules/{id}/history", h(batteryModuleHistoryHandler))
+	mux.HandleFunc("PATCH /api/battery/modules/{id}", h(patchBatteryModuleHandler))
+	mux.HandleFunc("POST /api/battery/modules/{id}/replace", h(replaceBatteryModuleHandler))
+	mux.HandleFunc("GET /api/battery/modules/{id}/health", h(batteryModuleHealthHandler))
+	mux.HandleFunc("GET /api/battery/alarms", h(batteryAlarmsHandler))
+	mux.HandleFunc("GET /api/battery/register-guide", h(batteryRegisterGuideHandler))
+	mux.HandleFunc("POST /api/battery/gateways/{id}/recalibrate", h(recalibrateBatteryGatewayHandler))
+	mux.HandleFunc("GET /api/battery/reports", h(batteryReportsHandler))
+	mux.HandleFunc("GET /api/battery/export", h(batteryExportCsvHandler))
+	mux.HandleFunc("POST /api/battery/report/send", h(batteryReportSendHandler))
 
 	// Auth & Profile
 	mux.HandleFunc("POST /api/auth/login", h(loginHandler))
@@ -105,6 +120,7 @@ func buildRouter(s *AppState) http.Handler {
 	// Admin
 	mux.HandleFunc("GET /api/admin", h(getAdminHandler))
 	mux.HandleFunc("POST /api/admin", h(postAdminHandler))
+	mux.HandleFunc("GET /api/admin/devices/{id}/package", h(adminDevicePackageHandler))
 	mux.HandleFunc("GET /api/admin/profiles", h(getAdminProfilesHandler))
 	mux.HandleFunc("GET /api/admin/users", h(adminUsersHandler))
 	mux.HandleFunc("POST /api/admin/users", h(postAdminUsersHandler))

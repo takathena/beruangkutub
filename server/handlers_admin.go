@@ -35,6 +35,7 @@ func admDeviceJSON(d *DeviceFull, now time.Time) any {
 	}
 	return Obj{
 		"id": d.ID, "name": d.Name, "serial": d.Serial, "profileKey": d.ProfileKey,
+		"deviceType": d.DeviceType, "parentDeviceId": d.ParentDeviceID, "expectedModules": d.ExpectedModules,
 		"location": d.Location, "lat": d.Lat, "lon": d.Lon, "imageUrl": d.ImageURL,
 		"status":     d.Status,
 		"lastSeenAt": lastSeen,
@@ -222,6 +223,45 @@ func admOnboardHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj) (*R
 		}
 	}
 
+	var profType string
+	if err := s.Pool.QueryRow(ctx, "SELECT device_type FROM profiles WHERE key = $1", profileKey).Scan(&profType); err != nil {
+		return nil, errBad("invalid_profile")
+	}
+	if reqType := strings.TrimSpace(jStr(b, "deviceType")); reqType != "" && reqType != profType {
+		return nil, errBad("profile_device_type_mismatch")
+	}
+
+	var parentID *string
+	if sp := jStrPtr(b, "parentDeviceId"); sp != nil && strings.TrimSpace(*sp) != "" {
+		v := strings.TrimSpace(*sp)
+		parentID = &v
+	}
+	expectedModules := 0
+	if profType == "battery" {
+		if emF, ok := jFloat(b, "expectedModules"); ok {
+			expectedModules = int(emF)
+		}
+		if expectedModules < 1 || expectedModules > 25 {
+			return nil, errBad("invalid_expected_modules")
+		}
+		if parentID != nil {
+			parent, perr := fetchDevice(ctx, s.Pool, *parentID)
+			if perr != nil {
+				return nil, errDB(perr)
+			}
+			if parent == nil || parent.DeviceType != "inverter" {
+				return nil, errBad("invalid_parent_device")
+			}
+			ownerVal := ptrVal(owner)
+			parentOwnerVal := ptrVal(parent.OwnerUserID)
+			if ownerVal != parentOwnerVal {
+				return nil, errBad("parent_owner_mismatch")
+			}
+		}
+	} else {
+		parentID = nil
+	}
+
 	// Masa aktif fleksibel dalam hari (input angka manual dari form admin; <=0 berarti tanpa batas)
 	var expiresAt *time.Time
 	if daysF, ok := jFloat(b, "activeDays"); ok && daysF > 0 {
@@ -236,13 +276,16 @@ func admOnboardHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj) (*R
 	token := genDeviceToken()
 	deviceID := genID()
 	if _, err := s.Pool.Exec(ctx,
-		`INSERT INTO devices (id, name, serial, token_hash, token_enc, profile_key, location, lat, lon, loc_key, owner_user_id, status, is_disabled, expires_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'offline',false,$12)`,
+		`INSERT INTO devices (id, name, serial, token_hash, token_enc, profile_key, device_type, parent_device_id, expected_modules, location, lat, lon, loc_key, owner_user_id, status, is_disabled, expires_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'offline',false,$15)`,
 		deviceID, name, ptrVal(serial), sha256Hex(token), encryptToken(s.Cfg.AppSecret, token),
-		profileKey, ptrVal(location), ptrVal(lat), ptrVal(lon), ptrVal(lk), ptrVal(owner), ptrVal(expiresAt)); err != nil {
+		profileKey, profType, ptrVal(parentID), expectedModules, ptrVal(location), ptrVal(lat), ptrVal(lon), ptrVal(lk), ptrVal(owner), ptrVal(expiresAt)); err != nil {
 		return nil, errDB(err)
 	}
 	_, _ = s.Pool.Exec(ctx, "INSERT INTO device_settings (device_id, values) VALUES ($1, '{}')", deviceID)
+	if profType == "battery" {
+		_, _ = s.Pool.Exec(ctx, "INSERT INTO battery_gateway (device_id) VALUES ($1) ON CONFLICT DO NOTHING", deviceID)
+	}
 	admAlert(ctx, s, deviceID, "info", "info", fmt.Sprintf("Perangkat \"%s\" ditambahkan — siap diprovisioning ke ESP32.", name))
 	expDesc := "tanpa batas"
 	if expiresAt != nil {
@@ -252,7 +295,10 @@ func admOnboardHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj) (*R
 	if lk != nil {
 		go func() { _ = refreshWeather(s, *lk) }()
 	}
-	return resOk(Obj{"device": Obj{"id": deviceID, "name": name, "expiresAt": ptrVal(expiresAt)}, "token": token}), nil
+	return resOk(Obj{
+		"device": Obj{"id": deviceID, "name": name, "deviceType": profType, "expectedModules": expectedModules, "parentDeviceId": parentID, "expiresAt": ptrVal(expiresAt)},
+		"token":  token,
+	}), nil
 }
 
 func admExtendDeviceHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj) (*Res, *ApiError) {
@@ -408,8 +454,35 @@ func admUpdateDeviceHandler(s *AppState, r *http.Request, admin *AuthUser, b Obj
 			serial = &v
 		}
 	}
-	if _, err := s.Pool.Exec(ctx, "UPDATE devices SET name = $2, serial = $3, profile_key = $4 WHERE id = $1",
-		deviceID, name, ptrVal(serial), profile); err != nil {
+	expectedModules := dev.ExpectedModules
+	if emF, ok := jFloat(b, "expectedModules"); ok && dev.DeviceType == "battery" {
+		em := int(emF)
+		if em < 1 || em > 25 {
+			return nil, errBad("invalid_expected_modules")
+		}
+		expectedModules = em
+	}
+	parentID := dev.ParentDeviceID
+	if _, hasParent := b["parentDeviceId"]; hasParent && dev.DeviceType == "battery" {
+		p := strings.TrimSpace(jStr(b, "parentDeviceId"))
+		if p == "" {
+			parentID = nil
+		} else {
+			parent, perr := fetchDevice(ctx, s.Pool, p)
+			if perr != nil {
+				return nil, errDB(perr)
+			}
+			if parent == nil || parent.DeviceType != "inverter" {
+				return nil, errBad("invalid_parent_device")
+			}
+			if ptrVal(dev.OwnerUserID) != ptrVal(parent.OwnerUserID) {
+				return nil, errBad("parent_owner_mismatch")
+			}
+			parentID = &p
+		}
+	}
+	if _, err := s.Pool.Exec(ctx, "UPDATE devices SET name = $2, serial = $3, profile_key = $4, expected_modules = $5, parent_device_id = $6 WHERE id = $1",
+		deviceID, name, ptrVal(serial), profile, expectedModules, ptrVal(parentID)); err != nil {
 		return nil, errDB(err)
 	}
 	admAudit(ctx, s, admin.ID, &deviceID, "device_update", &name, nil, &profile, nil, nil)

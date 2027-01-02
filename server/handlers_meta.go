@@ -48,20 +48,20 @@ func getMetaHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	ctx := r.Context()
 
 	type metaProfile struct {
-		key, vendor, model string
-		description        *string
-		writableJSON       string
-		metricsJSON        string
+		key, vendor, model, deviceType string
+		description                    *string
+		writableJSON                   string
+		metricsJSON                    string
 	}
 	profiles := []metaProfile{}
 	{
-		rows, qerr := s.Pool.Query(ctx, "SELECT key, vendor, model, description, writable_json, metrics_json FROM profiles ORDER BY key ASC")
+		rows, qerr := s.Pool.Query(ctx, "SELECT key, vendor, model, device_type, description, writable_json, metrics_json FROM profiles ORDER BY key ASC")
 		if qerr != nil {
 			return nil, errDB(qerr)
 		}
 		for rows.Next() {
 			var p metaProfile
-			if serr := rows.Scan(&p.key, &p.vendor, &p.model, &p.description, &p.writableJSON, &p.metricsJSON); serr != nil {
+			if serr := rows.Scan(&p.key, &p.vendor, &p.model, &p.deviceType, &p.description, &p.writableJSON, &p.metricsJSON); serr != nil {
 				rows.Close()
 				return nil, errDB(serr)
 			}
@@ -158,7 +158,7 @@ func getMetaHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	profilesOut := []any{}
 	for _, p := range profiles {
 		profilesOut = append(profilesOut, Obj{
-			"key": p.key, "vendor": p.vendor, "model": p.model, "description": p.description,
+			"key": p.key, "vendor": p.vendor, "model": p.model, "deviceType": p.deviceType, "description": p.description,
 			"writable": metaParseJSON(p.writableJSON, []any{}),
 			"metrics":  metaParseJSON(p.metricsJSON, []any{}),
 		})

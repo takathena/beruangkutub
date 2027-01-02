@@ -42,6 +42,7 @@ func runJobs(s *AppState) {
 		}
 		if needClean {
 			_ = jobCleanupTables(ctx, s)
+			_ = jobComputeBatteryHealth(ctx, s)
 		}
 	}
 

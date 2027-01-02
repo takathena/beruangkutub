@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  LayoutDashboard, Cpu, Bell, FileBarChart2, Flame, Shield, Settings as SettingsIcon,
-  Sun, Moon, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X, UserCheck,
+  LayoutDashboard, Cpu, Bell, FileBarChart2, Shield, Settings as SettingsIcon,
+  Sun, Moon, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X, UserCheck, BatteryCharging,
 } from 'lucide-react';
 import { BearLogo } from '@/components/DeviceVisuals';
 import { apiGet, apiPost, cn } from '@/lib/api';
@@ -15,14 +15,15 @@ interface NavDef {
   label: string;
   icon: typeof LayoutDashboard;
   adminOnly?: boolean;
+  batteryOnly?: boolean;
 }
 
 const NAV_ITEMS: NavDef[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'battery', label: 'Baterai', icon: BatteryCharging, batteryOnly: true },
   { key: 'devices', label: 'Perangkat', icon: Cpu },
   { key: 'alerts', label: 'Notifikasi', icon: Bell },
   { key: 'reports', label: 'Laporan', icon: FileBarChart2 },
-  { key: 'progress', label: 'Progres', icon: Flame },
   { key: 'admin', label: 'Admin', icon: Shield, adminOnly: true },
   { key: 'settings', label: 'Pengaturan', icon: SettingsIcon },
 ];
@@ -70,22 +71,65 @@ function ImpersonateBanner() {
   );
 }
 
+function visibleNavItems(session: { role?: string } | null, devices: Array<{ deviceType?: string }>) {
+  const hasBattery = devices.some((d) => d.deviceType === 'battery') || session?.role === 'admin';
+  return NAV_ITEMS.filter((i) => (!i.adminOnly || session?.role === 'admin') && (!i.batteryOnly || hasBattery));
+}
+
 function DeviceSelect({ compact = false }: { compact?: boolean }) {
   const { devices, selectedDeviceId, setSelectedDeviceId } = useApp();
-  if (devices.length === 0) return null;
+  const inverters = devices.filter((d) => d.deviceType !== 'battery');
+  if (inverters.length === 0) return null;
   return (
     <UiSelect
       ariaLabel="Pilih Inverter"
       value={selectedDeviceId}
       onChange={setSelectedDeviceId}
       className={compact ? '!h-8 max-w-[165px] rounded-xl bg-card/80 text-xs font-semibold' : '!h-9 rounded-xl bg-card/80 text-xs font-semibold'}
-      options={devices.map((d) => ({
+      options={inverters.map((d) => ({
         value: d.id,
         label: d.name,
         dot: d.status === 'online' ? 'online' : 'offline',
       }))}
     />
   );
+}
+
+// Dropdown pemilih gateway baterai — dipakai di navbar khusus view "battery",
+// menggantikan dropdown inverter agar konteks pilihan tetap konsisten.
+function BatteryGatewaySelect({ compact = false }: { compact?: boolean }) {
+  const { view, batteryGateways, selectedBatteryGwId, setSelectedBatteryGwId, loadBatteryGateways } = useApp();
+  const onBattery = view === 'battery';
+
+  useEffect(() => {
+    if (!onBattery) return;
+    void loadBatteryGateways();
+    const iv = window.setInterval(() => void loadBatteryGateways(), 15000);
+    return () => window.clearInterval(iv);
+  }, [onBattery, loadBatteryGateways]);
+
+  if (!onBattery || batteryGateways.length === 0) return null;
+  return (
+    <UiSelect
+      ariaLabel="Pilih Gateway Baterai"
+      value={selectedBatteryGwId}
+      onChange={setSelectedBatteryGwId}
+      className={compact ? '!h-8 max-w-[165px] rounded-xl bg-card/80 text-xs font-semibold' : '!h-9 rounded-xl bg-card/80 text-xs font-semibold'}
+      options={batteryGateways.map((g) => ({
+        value: g.id,
+        label: g.name,
+        dot: g.status === 'online' ? 'online' : 'offline',
+      }))}
+    />
+  );
+}
+
+// Dropdown navbar sesuai konteks view: gateway baterai di section Baterai, inverter di section lain.
+// Section Perangkat tidak memakai dropdown — daftar perangkat sudah tampil di halaman itu sendiri.
+function ContextDeviceSelect({ compact = false }: { compact?: boolean }) {
+  const { view } = useApp();
+  if (view === 'devices') return null;
+  return view === 'battery' ? <BatteryGatewaySelect compact={compact} /> : <DeviceSelect compact={compact} />;
 }
 
 async function doLogout(loadBootstrap: () => Promise<void>) {
@@ -97,9 +141,9 @@ async function doLogout(loadBootstrap: () => Promise<void>) {
 // 1. DESKTOP SHELL (>= 1200px) — 100% mirip PolarBear Desktop
 // =========================================================================
 function DesktopShell({ children }: { children: ReactNode }) {
-  const { session, view, setView, dark, toggleDark, sidebarCollapsed, setSidebarCollapsed, loadBootstrap } = useApp();
+  const { session, devices, view, setView, dark, toggleDark, sidebarCollapsed, setSidebarCollapsed, loadBootstrap } = useApp();
   const unread = useUnreadAlerts(!!session);
-  const items = NAV_ITEMS.filter((i) => !i.adminOnly || session?.role === 'admin');
+  const items = visibleNavItems(session, devices);
   const title = NAV_ITEMS.find((i) => i.key === view)?.label ?? 'Dashboard';
 
   return (
@@ -117,7 +161,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="px-3 pb-3">
-            <DeviceSelect />
+            <ContextDeviceSelect />
           </div>
 
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-1">
@@ -178,7 +222,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
             <div className="truncate text-[15px] font-semibold tracking-tight">{title}</div>
             <div className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">POLARBEAR · MONITORING</div>
           </div>
-          {sidebarCollapsed && <DeviceSelect compact />}
+          {sidebarCollapsed && <ContextDeviceSelect compact />}
           <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-9 w-9 place-items-center rounded-full hover:bg-accent">
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -201,9 +245,9 @@ function DesktopShell({ children }: { children: ReactNode }) {
 // 2. TABLET SHELL (768px - 1199px) — Dedicated Compact Icon-Rail + Topbar
 // =========================================================================
 function TabletShell({ children }: { children: ReactNode }) {
-  const { session, view, setView, dark, toggleDark, loadBootstrap } = useApp();
+  const { session, devices, view, setView, dark, toggleDark, loadBootstrap } = useApp();
   const unread = useUnreadAlerts(!!session);
-  const items = NAV_ITEMS.filter((i) => !i.adminOnly || session?.role === 'admin');
+  const items = visibleNavItems(session, devices);
   const title = NAV_ITEMS.find((i) => i.key === view)?.label ?? 'Dashboard';
 
   return (
@@ -247,7 +291,7 @@ function TabletShell({ children }: { children: ReactNode }) {
             <div className="text-[9.5px] uppercase tracking-widest text-muted-foreground">MODE TABLET</div>
           </div>
           <div className="flex items-center gap-2">
-            <DeviceSelect compact />
+            <ContextDeviceSelect compact />
             <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-8 w-8 place-items-center rounded-full hover:bg-accent">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -267,9 +311,19 @@ function TabletShell({ children }: { children: ReactNode }) {
 // 3. MOBILE SHELL (< 768px) — Dedicated Mobile App Layout + Bottom Nav Bar
 // =========================================================================
 function MobileShell({ children }: { children: ReactNode }) {
-  const { session, view, setView, dark, toggleDark, loadBootstrap } = useApp();
+  const { session, devices, view, setView, dark, toggleDark, loadBootstrap } = useApp();
   const unread = useUnreadAlerts(!!session);
   const [moreOpen, setMoreOpen] = useState(false);
+
+  // Escape menutup menu "Lainnya"
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
 
   const primaryTabs: NavDef[] = [
     { key: 'dashboard', label: 'Beranda', icon: LayoutDashboard },
@@ -277,7 +331,7 @@ function MobileShell({ children }: { children: ReactNode }) {
     { key: 'reports', label: 'Laporan', icon: FileBarChart2 },
     { key: 'alerts', label: 'Alert', icon: Bell },
   ];
-  const extraItems = NAV_ITEMS.filter((i) => !primaryTabs.some((p) => p.key === i.key) && (!i.adminOnly || session?.role === 'admin'));
+  const extraItems = visibleNavItems(session, devices).filter((i) => !primaryTabs.some((p) => p.key === i.key));
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground pb-20">
@@ -285,7 +339,7 @@ function MobileShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border/60 bg-background/85 px-3 backdrop-blur-md">
         <div className="flex items-center gap-2 min-w-0">
           <BearLogo className="h-7 w-7 shrink-0" />
-          <DeviceSelect compact />
+          <ContextDeviceSelect compact />
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={toggleDark} aria-label="Ganti tema" className="grid h-8 w-8 place-items-center rounded-full hover:bg-accent">

@@ -125,6 +125,8 @@ func decodeRegisters(dec *DecoderSpec, inputRaw []int64, holdingRaw []int64) Dec
 
 type DerivedReading struct {
 	PvW     float64
+	Pv1W    float64
+	Pv2W    float64
 	LoadW   float64
 	BattW   float64
 	Soc     float64
@@ -144,7 +146,9 @@ func deriveReading(f map[string]float64) DerivedReading {
 		}
 		return d
 	}
-	pvW := math.Max(g("pv1_w", 0)+g("pv2_w", 0), 0)
+	pv1W := math.Max(g("pv1_w", 0), 0)
+	pv2W := math.Max(g("pv2_w", 0), 0)
+	pvW := math.Max(pv1W+pv2W, 0)
 	loadW := math.Max(g("out_w", 0), 0)
 	battW := g("bat_w", 0)
 	soc := math.Max(0, math.Min(100, g("soc", 0)))
@@ -157,7 +161,7 @@ func deriveReading(f map[string]float64) DerivedReading {
 	fault := int64(math.Max(jsRound(g("fault", 0)), 0))
 	warning := int64(math.Max(jsRound(g("warning", 0)), 0))
 	return DerivedReading{
-		PvW: pvW, LoadW: loadW, BattW: battW, Soc: soc, GridW: gridW,
+		PvW: pvW, Pv1W: pv1W, Pv2W: pv2W, LoadW: loadW, BattW: battW, Soc: soc, GridW: gridW,
 		TempC: tempC, Fault: fault, Warning: warning,
 		BatV: g("bat_v", 0), GridV: g("grid_v", 0),
 	}

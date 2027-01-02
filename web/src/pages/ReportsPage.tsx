@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, FileBarChart2, GitCompare, Send } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, FileBarChart2, Flame, GitCompare, Send } from 'lucide-react';
 import { ButtonGroup } from '@/components/hairline/button-group';
 import { UiSelect } from '@/components/UiSelect';
 import { EChartBox } from '@/components/EChartBox';
+import { ProgressPage } from '@/pages/ProgressPage';
 import { apiGet, apiPost, fmtKwh2, fmtRp } from '@/lib/api';
 import { useApp } from '@/lib/store';
 import type { EChartsCoreOption } from 'echarts/core';
@@ -62,7 +63,7 @@ function buildRecentDays(): Array<{ value: string; label: string }> {
 
 export function ReportsPage() {
   const { selectedDeviceId, session, dark } = useApp();
-  const [section, setSection] = useState<'report' | 'compare'>('report');
+  const [section, setSection] = useState<'progress' | 'report' | 'compare'>('report');
   const [period, setPeriod] = useState<'hourly' | 'daily' | 'monthly'>('daily');
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10));
@@ -199,6 +200,7 @@ export function ReportsPage() {
         <ButtonGroup
           label="Mode Laporan"
           items={[
+            { id: 'progress', label: 'Progress', icon: <Flame className="h-3.5 w-3.5" />, active: section === 'progress', onClick: () => setSection('progress') },
             { id: 'report', label: 'Laporan & Ekspor', icon: <FileBarChart2 className="h-3.5 w-3.5" />, active: section === 'report', onClick: () => setSection('report') },
             { id: 'compare', label: 'Perbandingan', icon: <GitCompare className="h-3.5 w-3.5" />, active: section === 'compare', onClick: () => setSection('compare') },
           ]}
@@ -265,6 +267,8 @@ export function ReportsPage() {
           </div>
         )}
       </div>
+
+      {section === 'progress' && <ProgressPage />}
 
       {section === 'report' && rep && (
         <>

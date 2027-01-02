@@ -79,6 +79,9 @@ export interface DeviceAccess {
 export interface LiveReading {
   ts: string;
   pvW: number;
+  /** Daya per MPPT — null bila perangkat/reading lama tidak melaporkan split. */
+  pv1W?: number | null;
+  pv2W?: number | null;
   loadW: number;
   battW: number;
   soc: number;
@@ -87,11 +90,23 @@ export interface LiveReading {
   roomTempC: number | null;
 }
 
+export interface DeviceBatteryStat {
+  onlineCount: number;
+  moduleCount: number;
+  avgV: number;
+  powerW: number;
+  avgSoc: number;
+  avgSoh: number;
+}
+
 export interface DeviceRow {
   id: string;
   name: string;
   serial: string | null;
   profileKey: string;
+  deviceType?: 'inverter' | 'battery';
+  parentDeviceId?: string | null;
+  expectedModules?: number;
   tokenMask: string;
   location: string | null;
   lat: number | null;
@@ -103,6 +118,8 @@ export interface DeviceRow {
   owner: { id: string; name: string; email: string } | null;
   access: DeviceAccess;
   latest: LiveReading | null;
+  /** Ringkasan agregat modul — hanya terisi untuk gateway baterai. */
+  battery?: DeviceBatteryStat | null;
 }
 
 export interface WeatherDay {
@@ -128,6 +145,14 @@ export interface WeatherHour {
   bmkgSlug: string;
 }
 
+export interface ChildBatterySummary {
+  id: string;
+  name: string;
+  onlineCount: number;
+  moduleCount: number;
+  avgSoc: number;
+}
+
 export interface DashboardData {
   device: DeviceRow;
   rate: number;
@@ -147,6 +172,7 @@ export interface DashboardData {
   weather: WeatherDay[];
   weatherHourly: WeatherHour[];
   pendingCommands: Array<{ id: string; reg: number; value: number; label: string }>;
+  childBatteries?: ChildBatterySummary[];
 }
 
 export interface WritableField {
@@ -168,9 +194,130 @@ export interface ProfileRow {
   key: string;
   vendor: string;
   model: string;
+  deviceType?: 'inverter' | 'battery';
   description: string | null;
   writable: WritableField[];
   metrics: unknown[];
+}
+
+export interface BatteryGatewaySummary {
+  id: string;
+  name: string;
+  profileKey: string;
+  parentDeviceId: string | null;
+  expectedModules: number;
+  status: 'online' | 'offline';
+  lastSeenAt: string | null;
+  calibrated: boolean;
+  currentSign: number;
+  scanStable: boolean;
+  moduleCount: number;
+  onlineCount: number;
+  packV: number;
+  totalCurrentA: number;
+  totalPowerW: number;
+  avgSoc: number;
+  avgSoh: number;
+}
+
+export interface BatteryAlarmBadge {
+  code: string;
+  name: string;
+  severity: 'warning' | 'critical';
+  kind: 'alarm' | 'protection';
+}
+
+export interface BatteryModuleRow {
+  id: string;
+  addr: number;
+  generation: number;
+  label: string;
+  capacityAh: number;
+  serial: string | null;
+  online: boolean;
+  healthStatus: 'normal' | 'warning' | 'critical' | 'offline';
+  statusCode: number | null;
+  statusText: string | null;
+  packV: number | null;
+  busV: number | null;
+  currentA: number | null;
+  currentSignedA: number | null;
+  powerW: number | null;
+  soc: number | null;
+  soh: number | null;
+  cycles: number | null;
+  dischargeKwhTotal: number | null;
+  cellsMv: number[];
+  cellMinMv: number | null;
+  cellMaxMv: number | null;
+  cellDiffMv: number | null;
+  tempsC: number[];
+  envTempC: number | null;
+  tempMinC: number | null;
+  tempMaxC: number | null;
+  alarms: BatteryAlarmBadge[];
+  lastSeenAt: string | null;
+  healthScore: number | null;
+  healthGrade: 'baik' | 'perlu_perhatian' | 'kritis' | null;
+}
+
+export interface BatteryAlarmEvent {
+  id: string;
+  moduleId: string;
+  deviceId: string;
+  addr: number;
+  moduleLabel: string;
+  alarmCode: string;
+  alarmName: string;
+  severity: string;
+  kind: string;
+  raisedAt: string;
+  clearedAt: string | null;
+}
+
+export interface BatteryRegisterDoc {
+  addr: string;
+  count: number;
+  name: string;
+  scale: string;
+  unit: string;
+  desc: string;
+}
+
+export interface BatteryAlarmDoc {
+  code: string;
+  name: string;
+  severity: 'warning' | 'critical';
+  kind: 'alarm' | 'protection';
+  status: number;
+  bit: number;
+}
+
+export interface BatteryRegisterGuide {
+  protocol: Record<string, string>;
+  registers: BatteryRegisterDoc[];
+  alarmCatalog: BatteryAlarmDoc[];
+}
+
+export interface BatteryHealthData {
+  health: {
+    score: number;
+    grade: 'baik' | 'perlu_perhatian' | 'kritis';
+    components: {
+      capacity: number;
+      balance: number;
+      temperature: number;
+      cycles: number;
+      protection: number;
+    };
+    sohSlopePerYear: number;
+    sohR2: number;
+    eolDate: string | null;
+    confidence: 'rendah' | 'sedang' | 'tinggi';
+    daysOfData: number;
+  };
+  history: Array<{ day: string; score: number; grade: string }>;
+  disclaimer: string;
 }
 
 export function conditionIconKey(c?: string): 'clear' | 'partly' | 'cloudy' | 'rain' {

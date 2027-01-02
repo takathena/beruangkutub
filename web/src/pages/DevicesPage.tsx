@@ -73,6 +73,20 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
     loadSettings(openDev.id);
   }, [openDev?.id]);
 
+  // Escape menutup modal konfirmasi (paling depan) lalu drawer detail
+  const drawerOpen = Boolean(openDev);
+  const dangerOpen = Boolean(confirmDangerSpec);
+  useEffect(() => {
+    if (!drawerOpen && !dangerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (dangerOpen) setConfirmDangerSpec(null);
+      else setOpenId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen, dangerOpen]);
+
   const writableGroups = useMemo(() => {
     const list = profile?.writable ?? [];
     const common: WritableField[] = [];
@@ -262,6 +276,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
           const isOnline = d.status === 'online';
           const prof = profiles.find((p) => p.key === d.profileKey);
           const lv = d.latest;
+          const bat = d.deviceType === 'battery' ? d.battery : null;
           return (
             <button
               key={d.id}
@@ -276,7 +291,7 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                   ) : (
                     <div className="flex h-full items-center justify-center p-3">
                       <div className={cn('w-24', !isOnline && 'opacity-60 saturate-50')}>
-                        <InverterArt soc={lv?.soc ?? 0} online={isOnline} />
+                        <InverterArt soc={lv?.soc ?? bat?.avgSoc ?? 0} online={isOnline} />
                       </div>
                     </div>
                   )}
@@ -307,21 +322,40 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                     </p>
                   </div>
 
-                  {/* HANYA 4 DATA RINGKAS: PV, PLN, Beban, Baterai */}
+                  {/* RINGKAS: gateway baterai → SOC/Modul/Daya/Tegangan; inverter → PV, PLN, Beban, Baterai */}
                   <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border/60 pt-2.5 text-xs stat-num text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5" title="PV">
-                      <Sun className="h-3.5 w-3.5 text-solar" /> {lv ? `${fmtW(lv.pvW)} W` : '–'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5" title="PLN">
-                      <ArrowLeftRight className="h-3.5 w-3.5 text-energy" /> {lv ? `${fmtW(lv.gridW)} W` : '–'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5" title="Beban">
-                      <Home className="h-3.5 w-3.5 text-battery" /> {lv ? `${fmtW(lv.loadW)} W` : '–'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5" title="Baterai">
-                      {lv && lv.battW < 0 ? <BatteryCharging className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} /> : <BatteryMedium className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} />}
-                      {lv ? `${fmtW(Math.abs(lv.battW))} W` : '–'}
-                    </span>
+                    {bat ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5" title="State of Charge rata-rata">
+                          <BatteryCharging className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} /> {bat.avgSoc.toFixed(0)}%
+                        </span>
+                        <span className="inline-flex items-center gap-1.5" title="Modul online">
+                          <BatteryMedium className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} /> {bat.onlineCount}/{bat.moduleCount} modul
+                        </span>
+                        <span className="inline-flex items-center gap-1.5" title="Total daya pack">
+                          <Zap className="h-3.5 w-3.5 text-energy" /> {fmtW(bat.powerW)} W
+                        </span>
+                        <span className="inline-flex items-center gap-1.5" title="Tegangan pack rata-rata">
+                          <ArrowLeftRight className="h-3.5 w-3.5 text-solar" /> {bat.avgV.toFixed(1)} V
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center gap-1.5" title="PV">
+                          <Sun className="h-3.5 w-3.5 text-solar" /> {lv ? `${fmtW(lv.pvW)} W` : '–'}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5" title="PLN">
+                          <ArrowLeftRight className="h-3.5 w-3.5 text-energy" /> {lv ? `${fmtW(lv.gridW)} W` : '–'}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5" title="Beban">
+                          <Home className="h-3.5 w-3.5 text-battery" /> {lv ? `${fmtW(lv.loadW)} W` : '–'}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5" title="Baterai">
+                          {lv && lv.battW < 0 ? <BatteryCharging className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} /> : <BatteryMedium className="h-3.5 w-3.5" style={{ color: 'var(--grid)' }} />}
+                          {lv ? `${fmtW(Math.abs(lv.battW))} W` : '–'}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -377,7 +411,8 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                       <div className="rounded-xl border border-border/60 bg-muted/20 p-2">
                         <EnergyFlow
                           online={openDev.status === 'online'}
-                          pvW={openDev.latest.pvW} loadW={openDev.latest.loadW}
+                          pvW={openDev.latest.pvW} pv1W={openDev.latest.pv1W ?? null} pv2W={openDev.latest.pv2W ?? null}
+                          loadW={openDev.latest.loadW}
                           battW={openDev.latest.battW} soc={openDev.latest.soc}
                           gridW={Math.max(0, openDev.latest.gridW)}
                         />
@@ -418,7 +453,9 @@ export function DevicesPage({ viewport }: { viewport: ViewportMode }) {
                     </>
                   ) : (
                     <div className="rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
-                      Belum ada data telemetri masuk dari ESP32.
+                      {openDev.deviceType === 'battery'
+                        ? 'Gateway baterai tidak mengirim telemetri inverter — detail modul live tersedia di halaman Baterai.'
+                        : 'Belum ada data telemetri masuk dari ESP32.'}
                     </div>
                   )}
                 </>

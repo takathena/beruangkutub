@@ -12,26 +12,27 @@ import (
 )
 
 type devLatest struct {
-	ts                             time.Time
-	pvW, loadW, battW, soc, gridW  float64
-	tempC                          float64
-	roomTempC                      *float64
+	ts                       time.Time
+	pvW, pv1W, pv2W          float64
+	loadW, battW, soc, gridW float64
+	tempC                    float64
+	roomTempC                *float64
 }
 
 type devHourly struct {
-	ts                                     time.Time
-	pvWh, loadWh, battChargeWh, battDisWh  float64
-	socAvg                                 float64
+	ts                                    time.Time
+	pvWh, loadWh, battChargeWh, battDisWh float64
+	socAvg                                float64
 }
 
 type devDailyRow struct {
-	day                                                string
-	pvKwh, loadKwh, hematKwh                           float64
-	battChargeKwh, battDischargeKwh, gridImportKwh     float64
-	weatherCondition                                   string
+	day                                            string
+	pvKwh, loadKwh, hematKwh                       float64
+	battChargeKwh, battDischargeKwh, gridImportKwh float64
+	weatherCondition                               string
 }
 
-func latestJSON(ts time.Time, pv, load, batt, soc, grid, temp float64, roomTemp *float64) Obj {
+func latestJSON(ts time.Time, pv, pv1, pv2, load, batt, soc, grid, temp float64, roomTemp *float64) Obj {
 	o := Obj{
 		"ts":    iso(ts),
 		"pvW":   jsRound(pv),
@@ -40,6 +41,14 @@ func latestJSON(ts time.Time, pv, load, batt, soc, grid, temp float64, roomTemp 
 		"soc":   math.Round(soc*10.0) / 10.0,
 		"gridW": jsRound(grid),
 		"tempC": math.Round(temp*10.0) / 10.0,
+	}
+	// Split per-MPPT hanya dikirim jika ada data (reading lama / profil tanpa PV2 = null).
+	if pv1+pv2 > 0 {
+		o["pv1W"] = jsRound(pv1)
+		o["pv2W"] = jsRound(pv2)
+	} else {
+		o["pv1W"] = nil
+		o["pv2W"] = nil
 	}
 	if roomTemp != nil {
 		o["roomTempC"] = math.Round(*roomTemp*10.0) / 10.0
@@ -58,6 +67,11 @@ func deviceLiveStatus(latest *devLatest, fallbackLastSeen *time.Time, now time.T
 		return "offline", iso(latest.ts)
 	}
 	if fallbackLastSeen != nil {
+		// Gateway baterai tidak menulis ke tabel readings — last_seen_at di-refresh
+		// langsung oleh /api/battery/ingest, jadi jadikan acuan status online.
+		if seen, ok := ingestFreshSeenAt(*fallbackLastSeen, now); ok {
+			return "online", iso(seen)
+		}
 		return "offline", iso(*fallbackLastSeen)
 	}
 	return "offline", nil
@@ -80,7 +94,7 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	latestMap := map[string]devLatest{}
 	if len(ids) > 0 {
 		lr, qerr := s.Pool.Query(ctx,
-			"SELECT DISTINCT ON (device_id) device_id, ts, pv_w, load_w, batt_w, soc, grid_w, temp_c, room_temp_c FROM readings WHERE device_id = ANY($1) ORDER BY device_id, ts DESC",
+			"SELECT DISTINCT ON (device_id) device_id, ts, pv_w, pv1_w, pv2_w, load_w, batt_w, soc, grid_w, temp_c, room_temp_c FROM readings WHERE device_id = ANY($1) ORDER BY device_id, ts DESC",
 			ids)
 		if qerr != nil {
 			return nil, errDB(qerr)
@@ -88,7 +102,7 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		for lr.Next() {
 			var id string
 			var l devLatest
-			if serr := lr.Scan(&id, &l.ts, &l.pvW, &l.loadW, &l.battW, &l.soc, &l.gridW, &l.tempC, &l.roomTempC); serr != nil {
+			if serr := lr.Scan(&id, &l.ts, &l.pvW, &l.pv1W, &l.pv2W, &l.loadW, &l.battW, &l.soc, &l.gridW, &l.tempC, &l.roomTempC); serr != nil {
 				lr.Close()
 				return nil, errDB(serr)
 			}
@@ -101,6 +115,52 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	}
 
 	now := time.Now().UTC()
+
+	// Ringkasan modul gateway baterai — kartu di halaman Perangkat menampilkan
+	// SOC/daya/tegangan agregat karena gateway tidak punya baris di tabel readings.
+	type batAgg struct {
+		onCnt, totCnt              int
+		avgV, sumW, avgSoc, avgSoh float64
+	}
+	batAggMap := map[string]batAgg{}
+	batIDs := make([]string, 0)
+	for _, d := range devices {
+		if d.DeviceType == "battery" {
+			batIDs = append(batIDs, d.ID)
+		}
+	}
+	if len(batIDs) > 0 {
+		cutoff := now.Add(-60 * time.Second)
+		br, qerr := s.Pool.Query(ctx,
+			`SELECT m.device_id,
+			        COUNT(*) FILTER (WHERE l.online AND l.last_seen_at >= $2),
+			        COUNT(*),
+			        COALESCE(AVG(l.pack_v)  FILTER (WHERE l.online AND l.last_seen_at >= $2), 0),
+			        COALESCE(SUM(l.power_w) FILTER (WHERE l.online AND l.last_seen_at >= $2), 0),
+			        COALESCE(AVG(l.soc)     FILTER (WHERE l.online AND l.last_seen_at >= $2), 0),
+			        COALESCE(AVG(l.soh)     FILTER (WHERE l.online AND l.last_seen_at >= $2), 0)
+			 FROM battery_modules m
+			 LEFT JOIN battery_latest l ON l.module_id = m.id
+			 WHERE m.device_id = ANY($1) AND m.is_active = true
+			 GROUP BY m.device_id`, batIDs, cutoff)
+		if qerr != nil {
+			return nil, errDB(qerr)
+		}
+		for br.Next() {
+			var id string
+			var a batAgg
+			if serr := br.Scan(&id, &a.onCnt, &a.totCnt, &a.avgV, &a.sumW, &a.avgSoc, &a.avgSoh); serr != nil {
+				br.Close()
+				return nil, errDB(serr)
+			}
+			batAggMap[id] = a
+		}
+		br.Close()
+		if err := br.Err(); err != nil {
+			return nil, errDB(err)
+		}
+	}
+
 	out := make([]any, 0, len(devices))
 	tokenMask := "pb_" + strings.Repeat("\u2022", 32)
 	for _, d := range devices {
@@ -112,18 +172,33 @@ func listDevicesHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		status, lastSeen := deviceLiveStatus(lPtr, d.LastSeenAt, now)
 		var latestAny any
 		if hasLatest {
-			latestAny = latestJSON(l.ts, l.pvW, l.loadW, l.battW, l.soc, l.gridW, l.tempC, l.roomTempC)
+			latestAny = latestJSON(l.ts, l.pvW, l.pv1W, l.pv2W, l.loadW, l.battW, l.soc, l.gridW, l.tempC, l.roomTempC)
+		}
+		var batAny any
+		if d.DeviceType == "battery" {
+			if a, ok := batAggMap[d.ID]; ok {
+				batAny = Obj{
+					"onlineCount": a.onCnt,
+					"moduleCount": a.totCnt,
+					"avgV":        math.Round(a.avgV*100) / 100,
+					"powerW":      jsRound(a.sumW),
+					"avgSoc":      math.Round(a.avgSoc*10) / 10,
+					"avgSoh":      math.Round(a.avgSoh*10) / 10,
+				}
+			}
 		}
 		out = append(out, Obj{
 			"id": d.ID, "name": d.Name, "serial": d.Serial, "profileKey": d.ProfileKey,
-			"tokenMask":  tokenMask,
-			"location":   d.Location, "lat": d.Lat, "lon": d.Lon, "imageUrl": d.ImageURL,
+			"deviceType": d.DeviceType, "parentDeviceId": d.ParentDeviceID, "expectedModules": d.ExpectedModules,
+			"tokenMask": tokenMask,
+			"location":  d.Location, "lat": d.Lat, "lon": d.Lon, "imageUrl": d.ImageURL,
 			"status":     status,
 			"lastSeenAt": lastSeen,
 			"createdAt":  iso(d.CreatedAt),
 			"owner":      devOwnerObj(d),
 			"access":     deviceAccessObj(d, now),
 			"latest":     latestAny,
+			"battery":    batAny,
 		})
 	}
 	return resOk(Obj{"devices": out}), nil
@@ -157,8 +232,8 @@ func dashboardHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 	{
 		var l devLatest
 		err := s.Pool.QueryRow(ctx,
-			"SELECT ts, pv_w, load_w, batt_w, soc, grid_w, temp_c, room_temp_c FROM readings WHERE device_id = $1 ORDER BY ts DESC LIMIT 1",
-			deviceID).Scan(&l.ts, &l.pvW, &l.loadW, &l.battW, &l.soc, &l.gridW, &l.tempC, &l.roomTempC)
+			"SELECT ts, pv_w, pv1_w, pv2_w, load_w, batt_w, soc, grid_w, temp_c, room_temp_c FROM readings WHERE device_id = $1 ORDER BY ts DESC LIMIT 1",
+			deviceID).Scan(&l.ts, &l.pvW, &l.pv1W, &l.pv2W, &l.loadW, &l.battW, &l.soc, &l.gridW, &l.tempC, &l.roomTempC)
 		if err == nil {
 			latest = &l
 		} else if err != pgx.ErrNoRows {
@@ -402,7 +477,7 @@ func dashboardHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 
 	var latestAny any
 	if latest != nil {
-		latestAny = latestJSON(latest.ts, latest.pvW, latest.loadW, latest.battW, latest.soc, latest.gridW, latest.tempC, latest.roomTempC)
+		latestAny = latestJSON(latest.ts, latest.pvW, latest.pv1W, latest.pv2W, latest.loadW, latest.battW, latest.soc, latest.gridW, latest.tempC, latest.roomTempC)
 	}
 	devStatus, lastSeenAny := deviceLiveStatus(latest, device.LastSeenAt, now)
 	var projAny, sunnyAny any
@@ -424,9 +499,37 @@ func dashboardHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		})
 	}
 
+	childBatteries := []any{}
+	if device.DeviceType == "inverter" {
+		cRows, cerr := s.Pool.Query(ctx,
+			`SELECT d.id, d.name,
+			        COUNT(m.id) FILTER (WHERE l.online = true AND l.last_seen_at >= now() - interval '60 seconds') AS online_cnt,
+			        COUNT(m.id) AS total_cnt,
+			        COALESCE(AVG(l.soc) FILTER (WHERE l.online = true AND l.last_seen_at >= now() - interval '60 seconds'), 0) AS avg_soc
+			 FROM devices d
+			 LEFT JOIN battery_modules m ON m.device_id = d.id AND m.is_active = true
+			 LEFT JOIN battery_latest l ON l.module_id = m.id
+			 WHERE d.parent_device_id = $1 AND d.device_type = 'battery'
+			 GROUP BY d.id, d.name ORDER BY d.created_at ASC`, deviceID)
+		if cerr == nil {
+			for cRows.Next() {
+				var cid, cname string
+				var onCnt, totCnt int
+				var avgSoc float64
+				if cRows.Scan(&cid, &cname, &onCnt, &totCnt, &avgSoc) == nil {
+					childBatteries = append(childBatteries, Obj{
+						"id": cid, "name": cname, "onlineCount": onCnt, "moduleCount": totCnt, "avgSoc": math.Round(avgSoc*10.0) / 10.0,
+					})
+				}
+			}
+			cRows.Close()
+		}
+	}
+
 	return resOk(Obj{
 		"device": Obj{
 			"id": device.ID, "name": device.Name, "serial": device.Serial, "profileKey": device.ProfileKey,
+			"deviceType": device.DeviceType, "parentDeviceId": device.ParentDeviceID, "expectedModules": device.ExpectedModules,
 			"location": device.Location, "lat": device.Lat, "lon": device.Lon, "imageUrl": device.ImageURL,
 			"status": devStatus, "lastSeenAt": lastSeenAny, "createdAt": iso(device.CreatedAt),
 			"owner": devOwnerObj(device), "access": deviceAccessObj(device, now), "latest": latestAny,
@@ -453,6 +556,6 @@ func dashboardHandler(s *AppState, r *http.Request) (*Res, *ApiError) {
 		"weather":           weather,
 		"weatherHourly":     weatherHourly,
 		"pendingCommands":   pendingOut,
+		"childBatteries":    childBatteries,
 	}), nil
 }
-

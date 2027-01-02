@@ -136,7 +136,10 @@ const Digit = React.memo(function Digit({ digit, trend, duration, reduced, rollI
   };
 
   return (
-    <span className="relative inline-block [clip-path:inset(0)]">
+    // overflow-clip: stop strip 50-baris dari propagasi overflow ke dokumen —
+    // kalau tidak, halaman dapat area scroll hampa ("overscroll") setinggi
+    // strip (~700px) di bawah konten.
+    <span className="relative inline-block overflow-clip [clip-path:inset(0)]">
       <span className="invisible">{digit}</span>
       <span
         ref={stripRef}
